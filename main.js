@@ -23,6 +23,7 @@ const DEFAULT_SETTINGS = {
   previewIfNoDescription: false, // начало текста — только если нет описания
   descriptionKey: 'description', // свойство с описанием заметки
   previewLength: 120,       // сколько символов текста показывать в превью
+  sortMode: 'manual',      // manual | name-asc | name-desc | mtime-desc | mtime-asc | ctime-desc | ctime-asc
   foldersAsBranches: false, // папки выглядят как ветки аутлайна (точка вместо значка)
 };
 
@@ -62,6 +63,15 @@ const STRINGS = {
     pickParent: 'Choose a parent note…',
     viewTitle: 'Outline tree',
     newNote: 'New note',
+    sortBy: 'Sort: {mode}',
+    'sort-manual': 'Manual (drag and drop)',
+    'sort-name-asc': 'Name (A to Z)',
+    'sort-name-desc': 'Name (Z to A)',
+    'sort-mtime-desc': 'Modified: newest first',
+    'sort-mtime-asc': 'Modified: oldest first',
+    'sort-ctime-desc': 'Created: newest first',
+    'sort-ctime-asc': 'Created: oldest first',
+    sortManualOnly: 'Order can be changed only with manual sorting. Your manual order is kept.',
     newFolder: 'New folder',
     revealActive: 'Show current note',
     collapseAll: 'Collapse all',
@@ -172,6 +182,15 @@ const STRINGS = {
     pickParent: 'Под какую заметку поместить?',
     viewTitle: 'Дерево заметок',
     newNote: 'Новая заметка',
+    sortBy: 'Сортировка: {mode}',
+    'sort-manual': 'Вручную (перетаскиванием)',
+    'sort-name-asc': 'По имени (А → Я)',
+    'sort-name-desc': 'По имени (Я → А)',
+    'sort-mtime-desc': 'Изменены: сначала новые',
+    'sort-mtime-asc': 'Изменены: сначала старые',
+    'sort-ctime-desc': 'Созданы: сначала новые',
+    'sort-ctime-asc': 'Созданы: сначала старые',
+    sortManualOnly: 'Менять порядок можно только при ручной сортировке. Ручной порядок сохранён.',
     newFolder: 'Новая папка',
     revealActive: 'Показать текущую заметку',
     collapseAll: 'Свернуть всё',
@@ -316,6 +335,8 @@ function t(key, vars) {
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
 }
 
+const SORT_MODES = [['manual'], ['name-asc', 'name-desc'], ['mtime-desc', 'mtime-asc'], ['ctime-desc', 'ctime-asc']];
+
 class TextPromptModal extends Modal {
   constructor(app, title, value, cta, resolve) {
     super(app);
@@ -451,6 +472,8 @@ class OutlineTreeView extends ItemView {
     const btns = header.createDiv('nav-buttons-container');
     this.headerButton(btns, 'file-plus', t('newNote'), () => this.newNoteFromSelection());
     this.headerButton(btns, 'folder-plus', t('newFolder'), () => this.newFolderFromSelection());
+    this.sortButton = this.headerButton(btns, 'arrow-up-narrow-wide', '', (e) => this.showSortMenu(e));
+    this.updateSortButton();
     this.headerButton(btns, 'crosshair', t('revealActive'), () => {
       const f = this.app.workspace.getActiveFile();
       if (f) this.reveal(f);
@@ -469,6 +492,29 @@ class OutlineTreeView extends ItemView {
     const b = parent.createDiv({ cls: 'clickable-icon nav-action-button', attr: { 'aria-label': label } });
     setIcon(b, icon);
     b.addEventListener('click', cb);
+    return b;
+  }
+
+  updateSortButton() {
+    const b = this.sortButton;
+    if (!b) return;
+    const mode = this.plugin.settings.sortMode;
+    b.setAttr('aria-label', t('sortBy', { mode: t('sort-' + mode) }));
+    b.toggleClass('is-active', mode !== 'manual');
+  }
+
+  showSortMenu(e) {
+    const menu = new Menu();
+    const current = this.plugin.settings.sortMode;
+    SORT_MODES.forEach((group, gi) => {
+      if (gi) menu.addSeparator();
+      for (const mode of group) {
+        menu.addItem((i) => {
+          i.setTitle(t('sort-' + mode)).setChecked(mode === current).onClick(() => this.plugin.setSortMode(mode));
+        });
+      }
+    });
+    menu.showAtMouseEvent(e);
   }
 
   /* ---------- отрисовка ---------- */
@@ -1129,7 +1175,8 @@ module.exports = class OutlineTreePlugin extends Plugin {
         this.updateSubtitles(file);
         const a = this.parentChanged(file);
         const b = this.headingsChanged(file);
-        if (a || b) this.refresh();
+        const byTime = /^mtime-/.test(this.settings.sortMode || '');
+        if (a || b || byTime) this.refresh();
       }));
       const onResolved = metadataCache.on('resolved', () => {
         metadataCache.offref(onResolved);
@@ -1304,7 +1351,8 @@ module.exports = class OutlineTreePlugin extends Plugin {
     if (this.syncing) { this.syncAgain = true; return; }
     this.syncing = true;
     try {
-      const tree = this.buildTree();
+      // свойство children всегда в ручном порядке — смена сортировки на экране не переписывает заметки
+      const tree = this.buildTree(true);
       for (const node of tree.nodes.values()) {
         if (!isNote(node.af)) continue;
         const file = node.af;
@@ -1345,6 +1393,13 @@ module.exports = class OutlineTreePlugin extends Plugin {
   slotLabel(id) {
     const af = this.app.vault.getAbstractFileByPath(id.replace(/^(folder|file):/, ''));
     return af ? displayName(af) : id.replace(/^(folder|file):/, '');
+  }
+
+  setSortMode(mode) {
+    this.settings.sortMode = mode;
+    this.requestSave();
+    this.getViews().forEach((v) => v.updateSortButton());
+    this.refresh();
   }
 
   isPinned(id) {
@@ -1733,7 +1788,9 @@ module.exports = class OutlineTreePlugin extends Plugin {
 
   /* ---------- модель дерева ---------- */
 
-  buildTree() {
+  // manual = true — порядок как в ручной сортировке, что бы ни было выбрано на экране;
+  // по нему считаются перестановки, чтобы ручная последовательность не портилась
+  buildTree(manual = false) {
     const vault = this.app.vault;
     const rootFolder = vault.getRoot();
     const nodes = new Map();
@@ -1784,11 +1841,27 @@ module.exports = class OutlineTreePlugin extends Plugin {
       n.parent = pn;
       pn.children.push(n);
     }
-    for (const n of nodes.values()) if (n.children.length > 1) this.sortChildren(n);
+    for (const n of nodes.values()) if (n.children.length > 1) this.sortChildren(n, manual);
     return { root, nodes };
   }
 
-  sortChildren(n) {
+  sortChildren(n, manual) {
+    const mode = manual ? 'manual' : this.settings.sortMode || 'manual';
+    if (mode !== 'manual') {
+      const [kind, dir] = mode.split('-');
+      const sign = dir === 'desc' ? -1 : 1;
+      const time = (x) => (x.af instanceof TFile && x.af.stat ? x.af.stat[kind] || 0 : 0);
+      n.children.sort((a, b) => {
+        const pa = this.pinned.has(a.id), pb = this.pinned.has(b.id);
+        if (pa !== pb) return pa ? -1 : 1;
+        if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1;
+        const byName = collator.compare(displayName(a.af), displayName(b.af));
+        // папки во «временных» режимах — по имени: у папки нет своей даты
+        if (kind === 'name' || a.isFolder) return sign * byName || 0;
+        return sign * (time(a) - time(b)) || byName;
+      });
+      return;
+    }
     const rank = new Map();
     const order = this.order[n.id];
     if (order) order.forEach((id, i) => rank.set(id, i));
@@ -1886,7 +1959,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
 
   // pos: 'before' | 'after' — рядом с target; 'inside' — последним ребёнком; 'first' — первым ребёнком
   async moveItem(srcId, targetId, pos) {
-    const tree = this.buildTree();
+    const tree = this.buildTree(true);
     const src = tree.nodes.get(srcId);
     const target = tree.nodes.get(targetId);
     if (!src || !target) return;
@@ -1895,6 +1968,14 @@ module.exports = class OutlineTreePlugin extends Plugin {
       new Notice(t('cantMoveHere'));
       return;
     }
+    const manual = (this.settings.sortMode || 'manual') === 'manual';
+    if (!manual && src.parent === container) {
+      // при сортировке по имени или дате место внутри той же ветки ничего не значит
+      new Notice(t('sortManualOnly'));
+      return;
+    }
+    // в другую ветку без ручной сортировки — просто в конец её ручного порядка
+    if (!manual) pos = 'inside';
 
     const siblings = container.children.filter((n) => n !== src).map((n) => n.id);
     let index = siblings.length;
@@ -2018,7 +2099,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
   }
 
   insertIntoOrder(containerId, id, afterId) {
-    const c = this.buildTree().nodes.get(containerId);
+    const c = this.buildTree(true).nodes.get(containerId);
     const ids = (c ? c.children.map((n) => n.id) : this.order[containerId] || []).filter((x) => x !== id);
     let i = ids.length;
     if (afterId) {

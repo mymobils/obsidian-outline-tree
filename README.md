@@ -40,6 +40,7 @@ These are ordinary Obsidian links. They show up in backlinks and the graph, and 
 - **Heading ticks.** The open note's headings appear under it in the tree as small ticks. Click one to jump to that heading.
 - **Subtitles.** Optionally show a description (from the `description` property), the beginning of the text, and tags under each note, separately or together.
 - **Hotkeys for branches.** Right-click a folder or note → “Assign hotkey…”. The Hotkeys settings open on its “Go to: …” command; press a key combination, and from then on it zooms the tree straight into that branch (a note also opens). The hotkey is shown next to the item in the tree. Any number of branches.
+- **Sorting.** The sort button at the top switches between manual order, name and modified or created date. Your manual order is kept while another sort is selected and comes back when you switch to manual.
 - **Pinned notes.** Click the pin next to the “+” button (or use the context menu) to keep a note at the top of its own folder.
 - **Folders as branches.** Folders can be shown with a bullet, like notes.
 - **Icons from icon plugins.** Icons and colors set with [Iconic](https://github.com/gfxholo/iconic) or Iconize appear in the tree. Right-click an item in the tree and use the icon plugin's “Change icon”.
@@ -96,6 +97,7 @@ MIT
 - показывать цепочку родителей над открытой подзаметкой;
 - показывать заголовки открытой заметки в дереве как засечки, с переходом по клику;
 - показывать под названием описание, начало текста и теги;
+- сортировать вручную, по имени или по дате изменения и создания (кнопка вверху); ручной порядок сохраняется, пока выбрана другая сортировка;
 - закреплять заметку булавкой рядом с «+»: она встаёт наверх своей папки;
 - показывать иконки и цвета из плагинов Iconic и Iconize (назначаются через их пункт «Change icon» в меню правой кнопки прямо в дереве);
 - назначать горячие клавиши папкам и заметкам: правой кнопкой → «Назначить горячую клавишу…», по сочетанию дерево сразу погружается в эту ветку, а сочетание видно рядом с названием;

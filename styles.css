@@ -827,3 +827,8 @@ body.ot-desc-italic .ot-desc {
 body.ot-always-show-add .ot-pin.clickable-icon {
   opacity: 0.6;
 }
+
+/* ---------- кнопка сортировки: подсвечена, когда выбрана не ручная ---------- */
+.ot-view .nav-action-button.is-active {
+  color: var(--text-accent);
+}
