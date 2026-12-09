@@ -299,6 +299,12 @@ function formatHotkey(hk) {
   return mac ? mods.join('') + key : mods.concat(key).join('+');
 }
 
+// CSS-переменная на элементе: через setCssProps, где он есть, без прямого el.style.color
+function setCssVar(el, name, value) {
+  if (typeof el.setCssProps === 'function') el.setCssProps({ [name]: value });
+  else el.style.setProperty(name, value);
+}
+
 function t(key, vars) {
   const s = (STRINGS[LANG] && STRINGS[LANG][key]) || STRINGS.en[key] || key;
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
@@ -565,7 +571,16 @@ class OutlineTreeView extends ItemView {
     }
 
     const icon = row.createDiv('ot-icon');
-    if (node.isFolder) {
+    // иконка и цвет из плагинов иконок (Iconic, Iconize), если они назначены
+    const custom = this.plugin.iconFor(node.af);
+    if (custom && custom.color) {
+      icon.addClass('ot-colored');
+      setCssVar(icon, '--ot-icon-color', this.plugin.cssColor(custom.color));
+    }
+    if (custom && custom.icon && this.plugin.renderPluginIcon(icon, custom)) {
+      icon.addClass('ot-custom-icon');
+      if (hasKids && !open) icon.addClass('has-hidden');
+    } else if (node.isFolder) {
       if (this.plugin.settings.foldersAsBranches) {
         icon.addClass('ot-bullet', 'ot-folder-bullet');
         if (hasKids && !open) icon.addClass('has-hidden');
@@ -1073,6 +1088,10 @@ module.exports = class OutlineTreePlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       const { vault, metadataCache, workspace } = this.app;
       this.registerEvent(vault.on('create', () => this.refresh()));
+      // Iconic и Iconize сохраняют иконки в своих data.json — перерисовываем дерево
+      this.registerEvent(vault.on('raw', (path) => {
+        if (/\/plugins\/(iconic|obsidian-icon-folder)\/data\.json$/.test(path)) this.refresh();
+      }));
       this.registerEvent(vault.on('delete', (af) => {
         this.remapIds(this.idMapper(af, af.path, null));
         this.refresh();
@@ -1481,6 +1500,93 @@ module.exports = class OutlineTreePlugin extends Plugin {
         if (el.dataset.path === file.path) this.fillSubtitle(el, file);
       });
     }
+  }
+
+  /* ---------- иконки из других плагинов ---------- */
+
+  // Иконку назначают в Iconic или Iconize (пункт «Change icon» в меню правой кнопки);
+  // дерево только читает их данные. Возвращает { icon, color, source } или null.
+  iconFor(af) {
+    const plugins = this.app.plugins && this.app.plugins.plugins;
+    if (!plugins || !af) return null;
+    const iconic = plugins.iconic;
+    if (iconic && typeof iconic.getFileItem === 'function') {
+      try {
+        const item = iconic.getFileItem(af.path);
+        const rules = iconic.ruleManager;
+        const ruled = rules && typeof rules.checkRuling === 'function'
+          ? rules.checkRuling(af instanceof TFolder ? 'folder' : 'file', af.path)
+          : null;
+        const r = ruled || item;
+        if (r && (r.icon || r.color)) return { icon: r.icon || null, color: r.color || null, source: 'iconic' };
+      } catch (err) {
+        // у Iconic поменялось устройство — просто не показываем его иконки
+      }
+    }
+    const iconize = plugins['obsidian-icon-folder'];
+    if (iconize && typeof iconize.getData === 'function') {
+      try {
+        const v = iconize.getData()[af.path];
+        const name = typeof v === 'string' ? v : v && typeof v === 'object' ? v.iconName : null;
+        const color = v && typeof v === 'object' ? v.iconColor || null : null;
+        if (name || color) return { icon: name || null, color, source: 'iconize' };
+      } catch (err) {
+        // то же для Iconize
+      }
+    }
+    return null;
+  }
+
+  // Iconize хранит lucide-иконки как «LiFolderOpen» -> «lucide-folder-open»
+  iconName(spec) {
+    const name = spec.icon || '';
+    if (spec.source === 'iconize' && /^Li[A-Z0-9]/.test(name)) {
+      return 'lucide-' + name.slice(2)
+        .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+        .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
+        .replace(/([a-zA-Z])([0-9])/g, '$1-$2')
+        .toLowerCase();
+    }
+    return name;
+  }
+
+  // цвета палитры Obsidian («red», «blue»…) берём из темы, остальное (hex, rgb) — как есть
+  cssColor(color) {
+    const named = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'];
+    if (named.includes(color)) return `var(--color-${color})`;
+    if (color === 'gray' || color === 'grey') return 'var(--text-muted)';
+    return color;
+  }
+
+  renderPluginIcon(el, spec) {
+    el.empty();
+    setIcon(el, this.iconName(spec));
+    if (el.querySelector('svg')) return true;
+    // Iconize: иконка из другого набора — берём её SVG через его API
+    const iconize = this.app.plugins && this.app.plugins.plugins['obsidian-icon-folder'];
+    if (spec.source === 'iconize' && iconize && iconize.api && typeof iconize.api.getIconByName === 'function') {
+      try {
+        const found = iconize.api.getIconByName(spec.icon);
+        const svgText = found && (found.svgElement || found.svgContent);
+        if (typeof svgText === 'string') {
+          const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+          const svg = doc.documentElement;
+          if (svg && svg.nodeName.toLowerCase() === 'svg') {
+            el.appendChild(el.ownerDocument.importNode(svg, true));
+            return true;
+          }
+        }
+      } catch (err) {
+        // не получилось — покажем обычный маркер
+      }
+    }
+    // эмодзи вместо иконки
+    if (spec.icon && Array.from(spec.icon).length <= 4 && !/^[\w-]+$/.test(spec.icon)) {
+      el.setText(spec.icon);
+      el.addClass('ot-emoji');
+      return true;
+    }
+    return false;
   }
 
   /* ---------- заголовки-засечки ---------- */

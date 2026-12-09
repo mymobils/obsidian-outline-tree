@@ -777,3 +777,23 @@ body.ot-desc-italic .ot-desc {
 .ot-hotkey.is-empty {
   display: none;
 }
+
+/* ---------- иконки из Iconic / Iconize ---------- */
+.ot-icon.ot-colored {
+  color: var(--ot-icon-color);
+}
+
+.ot-icon.ot-colored.ot-bullet::before {
+  background-color: var(--ot-icon-color);
+}
+
+.ot-icon.ot-emoji {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* свёрнутая ветка с иконкой — лёгкая подложка, как ореол у точки */
+.ot-icon.ot-custom-icon.has-hidden {
+  border-radius: 50%;
+  background-color: var(--background-modifier-border);
+}
