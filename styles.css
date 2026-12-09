@@ -666,15 +666,15 @@ settings:
 }
 
 /* если есть подписи, маркер и стрелка стоят у первой строки */
-.ot-row:has(.ot-sub:not(.is-empty)) {
+.ot-row.has-sub {
   align-items: flex-start;
   padding-top: 3px;
   padding-bottom: 4px;
 }
 
-.ot-row:has(.ot-sub:not(.is-empty)) .ot-toggle,
-.ot-row:has(.ot-sub:not(.is-empty)) .ot-icon,
-.ot-row:has(.ot-sub:not(.is-empty)) .ot-add {
+.ot-row.has-sub .ot-toggle,
+.ot-row.has-sub .ot-icon,
+.ot-row.has-sub .ot-add {
   margin-top: 1px;
 }
 

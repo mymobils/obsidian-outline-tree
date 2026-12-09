@@ -2,7 +2,7 @@
 
 const {
   Plugin, ItemView, TFile, TFolder, Menu, Modal, Notice, Setting, PluginSettingTab,
-  FuzzySuggestModal, Keymap, setIcon, normalizePath, debounce, getAllTags, getLanguage,
+  FuzzySuggestModal, Keymap, setIcon, normalizePath, debounce, getAllTags, getLanguage, moment,
 } = require('obsidian');
 
 const VIEW_TYPE = 'outline-tree-view';
@@ -279,7 +279,8 @@ function resolveLanguage(choice) {
   if (choice === 'en' || choice === 'ru') return choice;
   let lang = '';
   try {
-    lang = typeof getLanguage === 'function' ? getLanguage() : window.localStorage.getItem('language');
+    // getLanguage() есть в новых версиях Obsidian; в старых язык интерфейса совпадает с локалью moment
+    lang = typeof getLanguage === 'function' ? getLanguage() : moment && moment.locale();
   } catch (e) {
     lang = '';
   }
@@ -1356,7 +1357,13 @@ module.exports = class OutlineTreePlugin extends Plugin {
   // под названием может быть сразу несколько строк: описание, начало текста, теги
   fillSubtitle(el, file) {
     const st = this.settings;
-    const sync = () => el.toggleClass('is-empty', !el.querySelector(':scope > :not(.is-empty)'));
+    // класс has-sub на строке вместо селектора-родителя в CSS: так дешевле для перерисовки
+    const sync = () => {
+      const empty = !el.querySelector(':scope > :not(.is-empty)');
+      el.toggleClass('is-empty', empty);
+      const row = el.closest('.ot-row');
+      if (row) row.toggleClass('has-sub', !empty);
+    };
     el.empty();
     const desc = st.subDescription ? this.descriptionOf(file) : '';
     if (desc) el.createDiv({ cls: 'ot-subtitle ot-desc', text: desc });
