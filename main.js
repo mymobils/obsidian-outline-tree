@@ -1103,11 +1103,16 @@ module.exports = class OutlineTreePlugin extends Plugin {
     if (desc) el.createDiv({ cls: 'ot-subtitle ot-desc', text: desc });
     if (st.subPreview && !(st.previewIfNoDescription && this.descriptionOf(file))) {
       const pe = el.createDiv('ot-subtitle ot-preview is-empty');
-      this.previewOf(file).then((t) => {
-        pe.setText(t || '');
-        pe.toggleClass('is-empty', !t);
-        sync();
-      }, () => {});
+      void (async () => {
+        try {
+          const t = await this.previewOf(file);
+          pe.setText(t || '');
+          pe.toggleClass('is-empty', !t);
+          sync();
+        } catch (err) {
+          // файл могли удалить, пока читали — просто не показываем превью
+        }
+      })();
     }
     if (st.subTags) {
       const tags = this.tagsOf(file);
