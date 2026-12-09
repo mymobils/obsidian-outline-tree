@@ -5,13 +5,15 @@ id: outline-tree
 settings:
   -
     id: ot-h-tree
-    title: Дерево
+    title: Tree
+    title.ru: Дерево
     type: heading
     level: 2
     collapsed: true
   -
     id: ot-title-size
-    title: Размер названий
+    title: Title size
+    title.ru: Размер названий
     type: variable-number-slider
     default: 13
     min: 10
@@ -20,7 +22,8 @@ settings:
     format: px
   -
     id: ot-row-height
-    title: Минимальная высота строки
+    title: Minimum row height
+    title.ru: Минимальная высота строки
     type: variable-number-slider
     default: 26
     min: 18
@@ -29,7 +32,8 @@ settings:
     format: px
   -
     id: ot-indent
-    title: Отступ вложенных уровней
+    title: Nesting indent
+    title.ru: Отступ вложенных уровней
     type: variable-number-slider
     default: 17
     min: 8
@@ -38,21 +42,25 @@ settings:
     format: px
   -
     id: ot-folders-regular
-    title: Папки обычным шрифтом (не жирным)
+    title: Regular (not bold) folder names
+    title.ru: Папки обычным шрифтом (не жирным)
     type: class-toggle
   -
     id: ot-always-show-add
-    title: Всегда показывать кнопку «+»
+    title: Always show the “+” button
+    title.ru: Всегда показывать кнопку «+»
     type: class-toggle
   -
     id: ot-h-bullets
-    title: Маркеры и линии
+    title: Bullets and lines
+    title.ru: Маркеры и линии
     type: heading
     level: 2
     collapsed: true
   -
     id: ot-bullet-size
-    title: Размер точки-маркера
+    title: Bullet size
+    title.ru: Размер точки-маркера
     type: variable-number-slider
     default: 6
     min: 3
@@ -61,7 +69,8 @@ settings:
     format: px
   -
     id: ot-bullet-color
-    title: Цвет точки-маркера
+    title: Bullet color
+    title.ru: Цвет точки-маркера
     type: variable-themed-color
     format: hex
     opacity: true
@@ -69,11 +78,13 @@ settings:
     default-dark: '#999999'
   -
     id: ot-hide-guides
-    title: Скрыть направляющие линии
+    title: Hide indent guides
+    title.ru: Скрыть направляющие линии
     type: class-toggle
   -
     id: ot-guide-color
-    title: Цвет направляющих линий
+    title: Indent guide color
+    title.ru: Цвет направляющих линий
     type: variable-themed-color
     format: hex
     opacity: true
@@ -81,13 +92,15 @@ settings:
     default-dark: '#363636'
   -
     id: ot-h-desc
-    title: Описание
+    title: Description
+    title.ru: Описание
     type: heading
     level: 2
     collapsed: true
   -
     id: ot-desc-size
-    title: Размер шрифта описания
+    title: Description font size
+    title.ru: Размер шрифта описания
     type: variable-number-slider
     default: 12
     min: 9
@@ -96,7 +109,8 @@ settings:
     format: px
   -
     id: ot-desc-color
-    title: Цвет описания
+    title: Description color
+    title.ru: Цвет описания
     type: variable-themed-color
     format: hex
     opacity: true
@@ -104,7 +118,8 @@ settings:
     default-dark: '#b3b3b3'
   -
     id: ot-desc-lines
-    title: Сколько строк описания показывать
+    title: Description lines to show
+    title.ru: Сколько строк описания показывать
     type: variable-number-slider
     default: 2
     min: 1
@@ -112,17 +127,20 @@ settings:
     step: 1
   -
     id: ot-desc-italic
-    title: Описание курсивом
+    title: Italic description
+    title.ru: Описание курсивом
     type: class-toggle
   -
     id: ot-h-preview
-    title: Начало текста
+    title: Beginning of text
+    title.ru: Начало текста
     type: heading
     level: 2
     collapsed: true
   -
     id: ot-preview-size
-    title: Размер шрифта превью
+    title: Preview font size
+    title.ru: Размер шрифта превью
     type: variable-number-slider
     default: 12
     min: 9
@@ -131,7 +149,8 @@ settings:
     format: px
   -
     id: ot-preview-color
-    title: Цвет превью
+    title: Preview color
+    title.ru: Цвет превью
     type: variable-themed-color
     format: hex
     opacity: true
@@ -139,7 +158,8 @@ settings:
     default-dark: '#666666'
   -
     id: ot-preview-lines
-    title: Сколько строк превью показывать
+    title: Preview lines to show
+    title.ru: Сколько строк превью показывать
     type: variable-number-slider
     default: 2
     min: 1
@@ -147,13 +167,15 @@ settings:
     step: 1
   -
     id: ot-h-tags
-    title: Теги
+    title: Tags
+    title.ru: Теги
     type: heading
     level: 2
     collapsed: true
   -
     id: ot-tag-size
-    title: Размер шрифта тегов
+    title: Tag font size
+    title.ru: Размер шрифта тегов
     type: variable-number-slider
     default: 12
     min: 9
@@ -162,7 +184,8 @@ settings:
     format: px
   -
     id: ot-tag-color
-    title: Цвет текста тегов
+    title: Tag text color
+    title.ru: Цвет текста тегов
     type: variable-themed-color
     format: hex
     opacity: true
@@ -170,7 +193,8 @@ settings:
     default-dark: '#a78bfa'
   -
     id: ot-tag-bg
-    title: Фон тегов
+    title: Tag background
+    title.ru: Фон тегов
     type: variable-themed-color
     format: hex
     opacity: true
@@ -178,13 +202,15 @@ settings:
     default-dark: '#a78bfa26'
   -
     id: ot-h-headings
-    title: Заголовки-засечки
+    title: Heading ticks
+    title.ru: Заголовки-засечки
     type: heading
     level: 2
     collapsed: true
   -
     id: ot-heading-size
-    title: Размер шрифта заголовков
+    title: Heading font size
+    title.ru: Размер шрифта заголовков
     type: variable-number-slider
     default: 12
     min: 9
@@ -193,7 +219,8 @@ settings:
     format: px
   -
     id: ot-heading-color
-    title: Цвет заголовков
+    title: Heading color
+    title.ru: Цвет заголовков
     type: variable-themed-color
     format: hex
     opacity: true
@@ -201,7 +228,8 @@ settings:
     default-dark: '#b3b3b3'
   -
     id: ot-tick-color
-    title: Цвет засечек
+    title: Tick color
+    title.ru: Цвет засечек
     type: variable-themed-color
     format: hex
     opacity: true
@@ -209,7 +237,8 @@ settings:
     default-dark: '#666666'
   -
     id: ot-tick-width
-    title: Длина засечки
+    title: Tick length
+    title.ru: Длина засечки
     type: variable-number-slider
     default: 9
     min: 4
@@ -218,13 +247,15 @@ settings:
     format: px
   -
     id: ot-h-crumbs
-    title: Цепочка родителей над заметкой
+    title: Parent chain above the note
+    title.ru: Цепочка родителей над заметкой
     type: heading
     level: 2
     collapsed: true
   -
     id: ot-crumbs-size
-    title: Размер шрифта цепочки
+    title: Parent chain font size
+    title.ru: Размер шрифта цепочки
     type: variable-number-slider
     default: 12
     min: 9
@@ -233,7 +264,8 @@ settings:
     format: px
   -
     id: ot-crumbs-color
-    title: Цвет цепочки
+    title: Parent chain color
+    title.ru: Цвет цепочки
     type: variable-themed-color
     format: hex
     opacity: true

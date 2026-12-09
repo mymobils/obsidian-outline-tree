@@ -1,97 +1,101 @@
-# Outline Tree для Obsidian
+# Outline Tree
 
-Боковая панель, где папки и заметки показаны как иерархический список-аутлайн, как в Workflowy или Logseq, только из настоящих файлов.
+A sidebar for Obsidian that shows your folders and notes as a collapsible outline, like Workflowy or Logseq, but built from real files.
 
-*English version below.*
+The interface is available in English and Russian and follows Obsidian's language. You can also pick a language in the plugin settings.
 
-## Как устроена связь «заметка → подзаметка»
+*Русская версия ниже.*
 
-У подзаметки в свойствах (frontmatter) записывается ссылка на родителя, а у родителя — список его подзаметок:
+## How sub-notes work
+
+A sub-note stores a link to its parent in its properties (frontmatter), and the parent keeps a list of its sub-notes:
 
 ```yaml
-# Особенности ведения заметок.md
+# Note-taking tips.md
 ---
-parent: "[[Ведение заметок]]"
+parent: "[[Note taking]]"
 ---
 
-# Ведение заметок.md
+# Note taking.md
 ---
 children:
-  - "[[Особенности ведения заметок]]"
+  - "[[Note-taking tips]]"
 ---
 ```
 
-Это обычные ссылки Obsidian, поэтому связь видна в обратных ссылках и в графе и не пропадёт, даже если плагин отключить. Файлы лежат в той же папке, что и родитель, а вложенность показывает панель.
+These are ordinary Obsidian links. They show up in backlinks and the graph, and they stay in place even if you turn the plugin off. Sub-notes live in the same folder as their parent; the nesting is shown by the tree.
 
-## Что умеет
+## Features
 
-- **Подзаметки.** Наведите на заметку и нажмите «+», либо выберите в контекстном меню «Новая подзаметка».
-- **Список подзаметок у родителя.** Плагин сам ведёт свойство `children` в порядке дерева: дописывает, переставляет и убирает ссылки. Своё свойство `children` с обычным текстом плагин не трогает.
-- **Перетаскивание:**
-  - на верхнюю или нижнюю часть строки: поставить выше или ниже, порядок запоминается;
-  - на середину заметки: сделать подзаметкой;
-  - на середину папки: переместить в папку;
-  - в пустое место: перенести на текущий уровень.
-- **Папки** перетаскиваются так же, в том числе одна в другую. Подзаметки переезжают вместе с родителем.
-- **Погружение.** Клик по точке-маркеру заметки (или по значку папки) оставляет на экране только её ветку. Сверху путь `⌂ › Папка › Родитель`, по нему можно подняться. Также `Alt+→` / `Alt+←` и пункт «Погрузиться» в меню.
-- **Цепочка над заметкой.** Над открытой подзаметкой видна строка «Родитель › Подзаметка», по родителю можно перейти.
-- **Заголовки-засечки.** Под открытой заметкой в дереве видны её заголовки с маркерами-чёрточками. Клик переносит к заголовку в основном окне.
-- **Подписи под названием.** По желанию под заметкой показываются описание (из свойства `description`), начало текста и теги — по отдельности или вместе.
-- **Быстрые ветки.** Правой кнопкой на папке или заметке → «Сделать быстрой веткой…», затем в «Настройки → Горячие клавиши» задайте сочетание для «Быстрая ветка N». По нему дерево сразу погружается в эту ветку. Таких веток может быть до девяти.
-- **Папки как ветки.** Папки можно показывать точкой-маркером, как заметки.
-- **Оформление.** Если установлен плагин Style Settings, в нём появится раздел Outline Tree: размеры, цвета, отступы, линии, вид тегов и заголовков.
-- **Клавиатура.** Кликните по пустому месту панели и выберите строку стрелками `↑/↓`, затем:
-  - `Tab`: сделать подзаметкой предыдущей;
-  - `Shift+Tab`: вынести на уровень выше;
-  - `Alt+↑/↓`: поменять порядок;
-  - `←/→`: свернуть или развернуть;
-  - `Enter`: открыть;
-  - `F2`: переименовать.
-- **Команды** для открытой заметки: новая подзаметка, «Сделать подзаметкой…» (с поиском), «Вынести на уровень выше», сдвиг вверх и вниз, погружение. На команды можно назначить горячие клавиши.
+- **Sub-notes.** Hover a note and click “+”, or choose “New sub-note” from the context menu.
+- **Sub-note list on the parent.** The plugin keeps the parent's `children` property in tree order: it adds, reorders and removes links for you. A `children` property with plain text is left alone.
+- **Drag and drop:**
+  - top or bottom of a row: put the item above or below, and the order is remembered;
+  - middle of a note: make it a sub-note;
+  - middle of a folder: move it into the folder;
+  - empty space: move it to the current level.
+- **Folders** can be dragged the same way, including into each other. Sub-notes move with their parent.
+- **Zoom.** Click a note's bullet (or a folder icon) to show only its branch. Breadcrumbs like `⌂ › Folder › Parent` at the top lead back up. You can also use `Alt+→` / `Alt+←` or “Zoom in” in the context menu.
+- **Parent chain above the note.** An open sub-note shows a “Parent › Sub-note” line above its text; click a parent to open it.
+- **Heading ticks.** The open note's headings appear under it in the tree as small ticks. Click one to jump to that heading.
+- **Subtitles.** Optionally show a description (from the `description` property), the beginning of the text, and tags under each note, separately or together.
+- **Quick branches.** Right-click a folder or note → “Make quick branch…”, then set a hotkey for “Quick branch N” in Settings → Hotkeys. The hotkey zooms the tree straight into that branch. Up to nine branches.
+- **Folders as branches.** Folders can be shown with a bullet, like notes.
+- **Styling.** With the Style Settings plugin installed, an Outline Tree section lets you change sizes, colors, indents, guide lines, tags and headings.
+- **Keyboard.** Click an empty part of the panel and pick a row with `↑/↓`, then:
+  - `Tab`: make it a sub-note of the previous item;
+  - `Shift+Tab`: move it up one level;
+  - `Alt+↑/↓`: reorder;
+  - `←/→`: collapse or expand;
+  - `Enter`: open;
+  - `F2`: rename.
+- **Commands** for the open note: new sub-note, “Make current note a sub-note of…” (with search), move up one level, move up and down, zoom in. You can assign hotkeys to any of them.
 
-## Настройки
+## Settings
 
-- имя свойства для родителя (`parent`) и для списка подзаметок (`children`);
-- вести ли список подзаметок у родителя;
-- заголовки: только у открытой заметки, у всех или не показывать;
-- цепочка родителей над заметкой;
-- держать подзаметки в папке родителя;
-- показывать не только заметки, но и вложения.
-- что показывать под названием: описание, начало текста, теги;
-- папки как ветки.
+- interface language;
+- property names for the parent (`parent`) and the sub-note list (`children`);
+- whether to keep the sub-note list on the parent;
+- headings: only for the open note, for all notes, or hidden;
+- parent chain above the note;
+- keep sub-notes in their parent's folder;
+- what to show under the title: description, beginning of text, tags;
+- folders as branches;
+- show attachments as well as notes.
 
-## Установка
+## Installation
 
-**Через BRAT** (удобно, обновления приходят сами):
-1. Установите плагин BRAT из каталога сторонних плагинов.
-2. В BRAT выберите «Add beta plugin» и вставьте адрес `https://github.com/mymobils/obsidian-outline-tree`.
-3. Включите Outline Tree в «Настройки → Сторонние плагины».
+**With BRAT** (updates arrive automatically):
+1. Install the BRAT plugin from Community plugins.
+2. In BRAT, choose “Add beta plugin” and paste `https://github.com/mymobils/obsidian-outline-tree`.
+3. Enable Outline Tree in Settings → Community plugins.
 
-**Вручную:**
-1. Скачайте `main.js`, `manifest.json` и `styles.css` из последнего релиза (раздел Releases).
-2. Положите их в папку `<хранилище>/.obsidian/plugins/outline-tree/`.
-3. Включите плагин в «Настройки → Сторонние плагины».
+**Manually:**
+1. Download `main.js`, `manifest.json` and `styles.css` from the latest release.
+2. Put them in `<vault>/.obsidian/plugins/outline-tree/`.
+3. Enable the plugin in Settings → Community plugins.
 
-## Лицензия
+## License
 
 MIT
 
 ---
 
-# Outline Tree for Obsidian
+# Outline Tree — по-русски
 
-A sidebar that shows your folders and notes as a collapsible outline, like Workflowy or Logseq, built from real files. The interface is in Russian.
+Боковая панель для Obsidian, где папки и заметки показаны как иерархический список-аутлайн, как в Workflowy или Logseq, только из настоящих файлов. Интерфейс на русском и английском, язык выбирается по языку Obsidian или в настройках плагина.
 
-- **Sub-notes.** A sub-note stores a link to its parent in the `parent` property. The parent gets an auto-maintained `children` list in tree order. Both are plain Obsidian links, so they show up in backlinks and the graph.
-- **Drag and drop.** Drop on the top or bottom of a row to reorder, on the middle of a note to nest it, or on a folder to move it there. Folders can be dragged too.
-- **Zoom.** Click a note's bullet to focus on its branch. Breadcrumbs at the top lead back up.
-- **Parent breadcrumbs** appear above an open sub-note.
-- **Headings** of the open note appear in the tree as small ticks. Click one to jump to it.
-- **Subtitles.** Optionally show a description, the first lines of text, and tags under each note.
-- **Quick branches.** Assign up to nine folders or notes to hotkeys that zoom the tree straight into them.
-- **Styling** through the Style Settings plugin.
-- **Keyboard.** `Tab` / `Shift+Tab` to indent or outdent, `Alt+↑/↓` to reorder, `Alt+→/←` to zoom in or out.
+**Подзаметки.** У подзаметки в свойстве `parent` записана ссылка на родителя, а у родителя в свойстве `children` — список подзаметок в порядке дерева. Это обычные ссылки Obsidian: они видны в обратных ссылках и в графе и не пропадут, даже если плагин отключить.
 
-Install it with BRAT (`https://github.com/mymobils/obsidian-outline-tree`), or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/outline-tree/`.
+**Что умеет:**
+- создавать подзаметки кнопкой «+» или через контекстное меню;
+- перетаскивать заметки и папки: выше, ниже, внутрь заметки (сделать подзаметкой) или в папку;
+- погружаться в ветку кликом по точке-маркеру, с путём `⌂ › Папка › Родитель` сверху;
+- показывать цепочку родителей над открытой подзаметкой;
+- показывать заголовки открытой заметки в дереве как засечки, с переходом по клику;
+- показывать под названием описание, начало текста и теги;
+- назначать до девяти быстрых веток на горячие клавиши;
+- управлять с клавиатуры: `Tab` / `Shift+Tab`, `Alt+↑/↓`, `Alt+→/←`, `Enter`, `F2`;
+- настраивать оформление через плагин Style Settings.
 
-License: MIT.
+**Установка.** Через BRAT: «Add beta plugin» → `https://github.com/mymobils/obsidian-outline-tree`. Или вручную: скачайте `main.js`, `manifest.json` и `styles.css` из последнего релиза и положите их в `<хранилище>/.obsidian/plugins/outline-tree/`.

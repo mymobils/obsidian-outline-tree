@@ -2,12 +2,13 @@
 
 const {
   Plugin, ItemView, TFile, TFolder, Menu, Modal, Notice, Setting, PluginSettingTab,
-  FuzzySuggestModal, Keymap, setIcon, normalizePath, debounce, getAllTags,
+  FuzzySuggestModal, Keymap, setIcon, normalizePath, debounce, getAllTags, getLanguage,
 } = require('obsidian');
 
 const VIEW_TYPE = 'outline-tree-view';
 
 const DEFAULT_SETTINGS = {
+  language: 'auto',         // язык интерфейса: 'auto' (как в Obsidian), 'en', 'ru'
   parentKey: 'parent',      // свойство во frontmatter, где хранится ссылка на родителя
   syncChildren: true,       // вести у родителя список подзаметок
   childrenKey: 'children',  // свойство со списком подзаметок
@@ -48,6 +49,248 @@ function sanitizeName(name) {
 /* Модальные окна                                                      */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* Перевод интерфейса                                                  */
+/* ------------------------------------------------------------------ */
+
+const STRINGS = {
+  en: {
+    cancel: 'Cancel',
+    done: 'Done',
+    confirm: 'Confirm',
+    delete: 'Delete',
+    pickParent: 'Choose a parent note…',
+    viewTitle: 'Outline tree',
+    newNote: 'New note',
+    newFolder: 'New folder',
+    revealActive: 'Show current note',
+    collapseAll: 'Collapse all',
+    emptyVault: 'Nothing here yet. Click “New note”.',
+    emptyBranch: 'Empty. Click “+” to add a note.',
+    wholeVault: 'Whole vault',
+    newNoteInFolder: 'New note in folder',
+    newSubNote: 'New sub-note',
+    upLevelKey: 'Up one level (Alt+←)',
+    upLevel: 'Up one level',
+    slotPlaceholder: 'Quick branch number for “{name}”',
+    slotReplace: 'replace',
+    slotFree: 'free',
+
+    setLang: 'Language',
+    setLangDesc: 'Interface language. Command names change after Obsidian restarts.',
+    langAuto: 'Same as Obsidian',
+    setParentKey: 'Parent property',
+    setParentKeyDesc: 'The property where a sub-note stores a link to its parent, for example parent: "[[Note taking]]".',
+    setSync: 'Sub-note list on the parent',
+    setSyncDesc: 'Keep a property on the parent note with links to all its sub-notes in tree order: added, updated on moves and removed when no sub-notes are left.',
+    setChildrenKey: 'Sub-note list property',
+    setChildrenKeyDesc: 'If you rename it, the old property stays in your notes; you can remove it by hand.',
+    setHeadings: 'Headings in the tree',
+    setHeadingsDesc: 'A note’s headings appear under it as ticks; clicking one jumps to it in the main pane.',
+    optActive: 'Only for the open note',
+    optAll: 'For all notes',
+    optNone: 'Don’t show',
+    setCrumbs: 'Parent chain above the note',
+    setCrumbsDesc: 'An open sub-note shows a “Parent › Sub-note” line above its text; click a parent to open it.',
+    setKeep: 'Keep sub-notes with their parent',
+    setKeepDesc: 'When a note moves to another folder, its sub-notes move with it.',
+    setAddLink: 'Add a link in the parent note',
+    setAddLinkDesc: 'When a note becomes a sub-note, a “- [[Sub-note]]” line is appended to the parent.',
+    hSubtitle: 'Under the note title',
+    subDesc: 'Description',
+    subDescDesc: 'Text from the note’s description property.',
+    subPreview: 'Beginning of text',
+    subPreviewDesc: 'The note’s first words, without properties, headings and formatting.',
+    subPreviewIfNo: 'Beginning of text only when there is no description',
+    subPreviewIfNoDesc: 'So that a note with a description doesn’t get two lines of text.',
+    subTags: 'Tags',
+    subTagsDesc: 'The note’s tags as small pills.',
+    setDescKey: 'Description property',
+    setDescKeyDesc: 'Which property holds the note’s description.',
+    setPreviewLen: 'Preview length',
+    setPreviewLenDesc: 'How many characters of text to show (at most two lines are visible).',
+    setFolderBranches: 'Folders as branches',
+    setFolderBranchesDesc: 'Show folders like notes: with a bullet instead of a folder icon.',
+    hSlots: 'Quick branches',
+    slotsDesc: 'Right-click a folder or note in the tree → “Make quick branch…”. Then in Settings → Hotkeys find “Quick branch N” and set a hotkey: it zooms the tree straight into that branch.',
+    folder: 'Folder',
+    note: 'Note',
+    remove: 'Remove',
+    setShowAll: 'Show all files',
+    setShowAllDesc: 'Besides notes, show images, PDFs and other attachments.',
+
+    cmdOpen: 'Open outline tree',
+    cmdSlot: 'Quick branch {n}',
+    cmdAssignSlot: 'Make current note a quick branch…',
+    cmdReveal: 'Reveal current note in tree',
+    cmdZoomIn: 'Zoom into current note',
+    cmdZoomOut: 'Tree: up one level',
+    cmdZoomHome: 'Tree: show whole vault',
+    cmdNewSub: 'New sub-note for current note',
+    cmdNewSibling: 'New note next to current note',
+    cmdSetParent: 'Make current note a sub-note of…',
+    cmdDetach: 'Move current note up one level',
+    cmdIndent: 'Indent current note (under the previous one)',
+    cmdMoveUp: 'Move current note up',
+    cmdMoveDown: 'Move current note down',
+
+    slotAssigned: '“{name}” is now quick branch {n}. Set a hotkey in Settings → Hotkeys → “Quick branch {n}”.',
+    slotEmpty: 'Quick branch {n} isn’t assigned. Right-click a folder or note in the tree → “Make quick branch…”.',
+    slotGone: 'This branch no longer exists',
+    cantMoveHere: 'Can’t move here',
+    moveFailed: 'Couldn’t move: {err}',
+    existsIn: '“{name}” already exists in folder “{folder}”',
+    skippedExists: 'Skipped: “{name}” already exists in the target folder',
+    cantIndent: 'Nothing to indent under',
+    alreadyTop: 'Already at the top level',
+    newSubFor: 'New sub-note for “{name}”',
+    create: 'Create',
+    badName: 'Invalid name',
+    createNoteFailed: 'Couldn’t create note: {err}',
+    createFolderFailed: 'Couldn’t create folder: {err}',
+    rename: 'Rename',
+    nameTaken: 'This name is already taken',
+    renameFailed: 'Couldn’t rename: {err}',
+    delFolder: 'Delete folder “{name}” and everything in it?',
+    delNote: 'Delete “{name}”?',
+    delKeepsSubs: 'Sub-notes won’t be deleted; they move up to the folder level.',
+    zoomIn: 'Zoom in',
+    slotRemove: 'Remove from quick branches ({n})',
+    slotMake: 'Make quick branch…',
+    newNoteNext: 'New note next to it',
+    makeSubOf: 'Make sub-note of…',
+    moveUpLevel: 'Move up one level',
+    openNewTab: 'Open in new tab',
+  },
+  ru: {
+    cancel: 'Отмена',
+    done: 'Готово',
+    confirm: 'Подтверждение',
+    delete: 'Удалить',
+    pickParent: 'Под какую заметку поместить?',
+    viewTitle: 'Дерево заметок',
+    newNote: 'Новая заметка',
+    newFolder: 'Новая папка',
+    revealActive: 'Показать текущую заметку',
+    collapseAll: 'Свернуть всё',
+    emptyVault: 'Здесь пока пусто. Нажмите «Новая заметка».',
+    emptyBranch: 'Пока пусто. Нажмите «+», чтобы добавить.',
+    wholeVault: 'Всё хранилище',
+    newNoteInFolder: 'Новая заметка в папке',
+    newSubNote: 'Новая подзаметка',
+    upLevelKey: 'На уровень выше (Alt+←)',
+    upLevel: 'На уровень выше',
+    slotPlaceholder: 'Номер быстрой ветки для «{name}»',
+    slotReplace: 'заменить',
+    slotFree: 'свободно',
+
+    setLang: 'Язык',
+    setLangDesc: 'Язык интерфейса. Названия команд поменяются после перезапуска Obsidian.',
+    langAuto: 'Как в Obsidian',
+    setParentKey: 'Свойство для связи с родителем',
+    setParentKeyDesc: 'В это свойство подзаметки записывается ссылка на родительскую заметку, например parent: "[[Ведение заметок]]".',
+    setSync: 'Список подзаметок у родителя',
+    setSyncDesc: 'Плагин сам ведёт у родительской заметки свойство со ссылками на все её подзаметки в порядке дерева: создаёт, обновляет при перемещении и убирает, когда подзаметок не осталось.',
+    setChildrenKey: 'Свойство со списком подзаметок',
+    setChildrenKeyDesc: 'Если поменять имя, старое свойство в заметках останется — его можно удалить вручную.',
+    setHeadings: 'Заголовки в дереве',
+    setHeadingsDesc: 'Заголовки заметки показываются под ней как засечки; клик переносит к заголовку в основном окне.',
+    optActive: 'Только у открытой заметки',
+    optAll: 'У всех заметок',
+    optNone: 'Не показывать',
+    setCrumbs: 'Цепочка родителей над заметкой',
+    setCrumbsDesc: 'Над открытой подзаметкой видна строка «Родитель › Подзаметка»; по родителю можно кликнуть.',
+    setKeep: 'Держать подзаметки рядом с родителем',
+    setKeepDesc: 'При перемещении заметки в другую папку её подзаметки переезжают вместе с ней.',
+    setAddLink: 'Добавлять ссылку в родительскую заметку',
+    setAddLinkDesc: 'Когда заметка становится подзаметкой, в конец родителя дописывается строка «- [[Подзаметка]]».',
+    hSubtitle: 'Под названием заметки',
+    subDesc: 'Описание',
+    subDescDesc: 'Текст из свойства с описанием заметки.',
+    subPreview: 'Начало текста',
+    subPreviewDesc: 'Первые слова заметки без свойств, заголовков и разметки.',
+    subPreviewIfNo: 'Начало текста — только если нет описания',
+    subPreviewIfNoDesc: 'Чтобы под заметкой с описанием не было двух строк текста.',
+    subTags: 'Теги',
+    subTagsDesc: 'Теги заметки маленькими плашками.',
+    setDescKey: 'Свойство с описанием',
+    setDescKeyDesc: 'Из какого свойства брать описание заметки.',
+    setPreviewLen: 'Длина превью',
+    setPreviewLenDesc: 'Сколько символов текста показывать (видно не больше двух строк).',
+    setFolderBranches: 'Папки как ветки',
+    setFolderBranchesDesc: 'Показывать папки так же, как заметки: точкой-маркером вместо значка папки.',
+    hSlots: 'Быстрые ветки',
+    slotsDesc: 'Назначьте папку или заметку правой кнопкой в дереве → «Сделать быстрой веткой…». Затем в «Настройки → Горячие клавиши» найдите «Быстрая ветка N» и задайте сочетание: по нему дерево сразу погрузится в эту ветку.',
+    folder: 'Папка',
+    note: 'Заметка',
+    remove: 'Убрать',
+    setShowAll: 'Показывать все файлы',
+    setShowAllDesc: 'Кроме заметок показывать картинки, PDF и другие вложения.',
+
+    cmdOpen: 'Открыть дерево заметок',
+    cmdSlot: 'Быстрая ветка {n}',
+    cmdAssignSlot: 'Назначить текущую заметку быстрой веткой…',
+    cmdReveal: 'Показать текущую заметку в дереве',
+    cmdZoomIn: 'Погрузиться в текущую заметку',
+    cmdZoomOut: 'Дерево: на уровень выше',
+    cmdZoomHome: 'Дерево: показать всё хранилище',
+    cmdNewSub: 'Новая подзаметка для текущей заметки',
+    cmdNewSibling: 'Новая заметка рядом с текущей',
+    cmdSetParent: 'Сделать текущую заметку подзаметкой…',
+    cmdDetach: 'Вынести текущую заметку на уровень выше',
+    cmdIndent: 'Сдвинуть текущую заметку вправо (под предыдущую)',
+    cmdMoveUp: 'Переместить текущую заметку вверх',
+    cmdMoveDown: 'Переместить текущую заметку вниз',
+
+    slotAssigned: '«{name}» — быстрая ветка {n}. Горячую клавишу назначьте в «Настройки → Горячие клавиши» → «Быстрая ветка {n}».',
+    slotEmpty: 'Быстрая ветка {n} не назначена. Нажмите правой кнопкой на папку или заметку в дереве → «Сделать быстрой веткой…».',
+    slotGone: 'Эта ветка больше не существует',
+    cantMoveHere: 'Сюда переместить нельзя',
+    moveFailed: 'Не удалось переместить: {err}',
+    existsIn: '«{name}» уже есть в папке «{folder}»',
+    skippedExists: 'Пропущено: «{name}» уже есть в целевой папке',
+    cantIndent: 'Сдвинуть вправо некуда',
+    alreadyTop: 'Уже на верхнем уровне',
+    newSubFor: 'Новая подзаметка для «{name}»',
+    create: 'Создать',
+    badName: 'Недопустимое имя',
+    createNoteFailed: 'Не удалось создать заметку: {err}',
+    createFolderFailed: 'Не удалось создать папку: {err}',
+    rename: 'Переименовать',
+    nameTaken: 'Такое имя уже занято',
+    renameFailed: 'Не удалось переименовать: {err}',
+    delFolder: 'Удалить папку «{name}» со всем содержимым?',
+    delNote: 'Удалить «{name}»?',
+    delKeepsSubs: 'Подзаметки не удалятся — они поднимутся на уровень папки.',
+    zoomIn: 'Погрузиться',
+    slotRemove: 'Убрать из быстрых веток ({n})',
+    slotMake: 'Сделать быстрой веткой…',
+    newNoteNext: 'Новая заметка рядом',
+    makeSubOf: 'Сделать подзаметкой…',
+    moveUpLevel: 'Вынести на уровень выше',
+    openNewTab: 'Открыть в новой вкладке',
+  },
+};
+
+let LANG = 'en';
+
+// 'auto' — язык интерфейса Obsidian; всё, что не русский, показываем по-английски
+function resolveLanguage(choice) {
+  if (choice === 'en' || choice === 'ru') return choice;
+  let lang = '';
+  try {
+    lang = typeof getLanguage === 'function' ? getLanguage() : window.localStorage.getItem('language');
+  } catch (e) {
+    lang = '';
+  }
+  return String(lang || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+}
+
+function t(key, vars) {
+  const s = (STRINGS[LANG] && STRINGS[LANG][key]) || STRINGS.en[key] || key;
+  return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
+}
+
 class TextPromptModal extends Modal {
   constructor(app, title, value, cta, resolve) {
     super(app);
@@ -73,7 +316,7 @@ class TextPromptModal extends Modal {
     });
     new Setting(this.contentEl)
       .addButton((b) => b.setButtonText(this.cta).setCta().onClick(submit))
-      .addButton((b) => b.setButtonText('Отмена').onClick(() => this.close()));
+      .addButton((b) => b.setButtonText(t('cancel')).onClick(() => this.close()));
     window.setTimeout(() => { input.focus(); input.select(); }, 0);
   }
   onClose() {
@@ -82,7 +325,7 @@ class TextPromptModal extends Modal {
   }
 }
 
-const promptText = (app, title, value = '', cta = 'Готово') =>
+const promptText = (app, title, value = '', cta = t('done')) =>
   new Promise((resolve) => new TextPromptModal(app, title, value, cta, resolve).open());
 
 class ConfirmModal extends Modal {
@@ -93,13 +336,13 @@ class ConfirmModal extends Modal {
     this.done = false;
   }
   onOpen() {
-    this.titleEl.setText('Подтверждение');
+    this.titleEl.setText(t('confirm'));
     this.contentEl.createEl('p', { text: this.message });
     new Setting(this.contentEl)
-      .addButton((b) => b.setButtonText('Удалить').setWarning().onClick(() => {
+      .addButton((b) => b.setButtonText(t('delete')).setWarning().onClick(() => {
         this.done = true; this.resolve(true); this.close();
       }))
-      .addButton((b) => b.setButtonText('Отмена').onClick(() => this.close()));
+      .addButton((b) => b.setButtonText(t('cancel')).onClick(() => this.close()));
   }
   onClose() {
     this.contentEl.empty();
@@ -115,7 +358,7 @@ class NoteSuggestModal extends FuzzySuggestModal {
     super(app);
     this.files = files;
     this.onChoose = onChoose;
-    this.setPlaceholder('Под какую заметку поместить?');
+    this.setPlaceholder(t('pickParent'));
   }
   getItems() { return this.files; }
   getItemText(f) { return f.path.replace(/\.md$/, ''); }
@@ -141,7 +384,7 @@ class OutlineTreeView extends ItemView {
   }
 
   getViewType() { return VIEW_TYPE; }
-  getDisplayText() { return 'Дерево заметок'; }
+  getDisplayText() { return t('viewTitle'); }
   getIcon() { return 'list-tree'; }
 
   // зум сохраняется в раскладке Obsidian и переживает перезапуск
@@ -181,13 +424,13 @@ class OutlineTreeView extends ItemView {
 
     const header = el.createDiv('nav-header');
     const btns = header.createDiv('nav-buttons-container');
-    this.headerButton(btns, 'file-plus', 'Новая заметка', () => this.newNoteFromSelection());
-    this.headerButton(btns, 'folder-plus', 'Новая папка', () => this.newFolderFromSelection());
-    this.headerButton(btns, 'crosshair', 'Показать текущую заметку', () => {
+    this.headerButton(btns, 'file-plus', t('newNote'), () => this.newNoteFromSelection());
+    this.headerButton(btns, 'folder-plus', t('newFolder'), () => this.newFolderFromSelection());
+    this.headerButton(btns, 'crosshair', t('revealActive'), () => {
       const f = this.app.workspace.getActiveFile();
       if (f) this.reveal(f);
     });
-    this.headerButton(btns, 'chevrons-down-up', 'Свернуть всё', () => this.plugin.collapseAll());
+    this.headerButton(btns, 'chevrons-down-up', t('collapseAll'), () => this.plugin.collapseAll());
 
     this.zoomEl = el.createDiv('ot-zoom');
     this.listEl = el.createDiv({ cls: 'ot-list', attr: { tabindex: '0' } });
@@ -223,7 +466,7 @@ class OutlineTreeView extends ItemView {
     if (!base.children.length && !showHeadings) {
       this.listEl.createDiv({
         cls: 'ot-empty',
-        text: base === tree.root ? 'Здесь пока пусто. Нажмите «Новая заметка».' : 'Пока пусто. Нажмите «+», чтобы добавить.',
+        text: base === tree.root ? t('emptyVault') : t('emptyBranch'),
       });
     }
     for (const n of base.children) this.renderNode(n, this.listEl);
@@ -242,7 +485,7 @@ class OutlineTreeView extends ItemView {
     const chain = [];
     for (let p = base.parent; p; p = p.parent) chain.unshift(p);
     for (const n of chain) {
-      const c = crumbs.createSpan({ cls: 'ot-crumb', attr: n === root ? { 'aria-label': 'Всё хранилище' } : {} });
+      const c = crumbs.createSpan({ cls: 'ot-crumb', attr: n === root ? { 'aria-label': t('wholeVault') } : {} });
       if (n === root) setIcon(c, 'home');
       else c.setText(displayName(n.af));
       c.addEventListener('click', () => {
@@ -260,12 +503,12 @@ class OutlineTreeView extends ItemView {
     if (base.isFolder || isNote(base.af)) {
       const add = titleRow.createDiv({
         cls: 'clickable-icon ot-zoom-add',
-        attr: { 'aria-label': base.isFolder ? 'Новая заметка в папке' : 'Новая подзаметка' },
+        attr: { 'aria-label': base.isFolder ? t('newNoteInFolder') : t('newSubNote') },
       });
       setIcon(add, 'plus');
       add.addEventListener('click', () => this.plugin.createNote(base));
     }
-    const up = titleRow.createDiv({ cls: 'clickable-icon', attr: { 'aria-label': 'На уровень выше (Alt+←)' } });
+    const up = titleRow.createDiv({ cls: 'clickable-icon', attr: { 'aria-label': t('upLevelKey') } });
     setIcon(up, 'arrow-up-left');
     up.addEventListener('click', () => this.zoomOut());
   }
@@ -332,7 +575,7 @@ class OutlineTreeView extends ItemView {
     if (node.isFolder || isNote(node.af)) {
       const add = row.createDiv({
         cls: 'ot-add clickable-icon',
-        attr: { 'aria-label': node.isFolder ? 'Новая заметка в папке' : 'Новая подзаметка' },
+        attr: { 'aria-label': node.isFolder ? t('newNoteInFolder') : t('newSubNote') },
       });
       setIcon(add, 'plus');
     }
@@ -447,12 +690,12 @@ class OutlineTreeView extends ItemView {
         this.select(node.id);
         this.plugin.fillMenu(menu, node, this);
       } else {
-        menu.addItem((i) => i.setTitle('Новая заметка').setIcon('file-plus')
+        menu.addItem((i) => i.setTitle(t('newNote')).setIcon('file-plus')
           .onClick(() => this.plugin.createNote(this.base || this.tree.root)));
-        menu.addItem((i) => i.setTitle('Новая папка').setIcon('folder-plus')
+        menu.addItem((i) => i.setTitle(t('newFolder')).setIcon('folder-plus')
           .onClick(() => this.plugin.createFolder(this.base || this.tree.root)));
         if (this.base && this.base.parent) {
-          menu.addItem((i) => i.setTitle('На уровень выше').setIcon('arrow-up-left').onClick(() => this.zoomOut()));
+          menu.addItem((i) => i.setTitle(t('upLevel')).setIcon('arrow-up-left').onClick(() => this.zoomOut()));
         }
       }
       menu.showAtMouseEvent(e);
@@ -608,12 +851,12 @@ class SlotSuggestModal extends FuzzySuggestModal {
     super(app);
     this.plugin = plugin;
     this.node = node;
-    this.setPlaceholder(`Номер быстрой ветки для «${displayName(node.af)}»`);
+    this.setPlaceholder(t('slotPlaceholder', { name: displayName(node.af) }));
   }
   getItems() { return Array.from({ length: SLOT_COUNT }, (_, i) => i); }
   getItemText(i) {
     const id = this.plugin.slots[i];
-    return `${i + 1} — ${id ? this.plugin.slotLabel(id) + ' (заменить)' : 'свободно'}`;
+    return `${i + 1} — ${id ? this.plugin.slotLabel(id) + ' (' + t('slotReplace') + ')' : t('slotFree')}`;
   }
   onChooseItem(i) { this.plugin.setSlot(i, this.node.id); }
 }
@@ -629,36 +872,51 @@ class OutlineTreeSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl)
-      .setName('Свойство для связи с родителем')
-      .setDesc('В это свойство подзаметки записывается ссылка на родительскую заметку, например parent: "[[Ведение заметок]]".')
+      .setName(t('setLang'))
+      .setDesc(t('setLangDesc'))
+      .addDropdown((d) => d
+        .addOption('auto', t('langAuto'))
+        .addOption('en', 'English')
+        .addOption('ru', 'Русский')
+        .setValue(s.language)
+        .onChange((v) => {
+          s.language = v;
+          LANG = resolveLanguage(v);
+          this.plugin.saveSettings();
+          this.display();
+        }));
+
+    new Setting(containerEl)
+      .setName(t('setParentKey'))
+      .setDesc(t('setParentKeyDesc'))
       .addText((t) => t.setPlaceholder('parent').setValue(s.parentKey).onChange((v) => {
         s.parentKey = v.trim() || 'parent';
         this.plugin.saveSettings();
       }));
 
     new Setting(containerEl)
-      .setName('Список подзаметок у родителя')
-      .setDesc('Плагин сам ведёт у родительской заметки свойство со ссылками на все её подзаметки в порядке дерева: создаёт, обновляет при перемещении и убирает, когда подзаметок не осталось.')
+      .setName(t('setSync'))
+      .setDesc(t('setSyncDesc'))
       .addToggle((t) => t.setValue(s.syncChildren).onChange((v) => {
         s.syncChildren = v;
         this.plugin.saveSettings();
       }));
 
     new Setting(containerEl)
-      .setName('Свойство со списком подзаметок')
-      .setDesc('Если поменять имя, старое свойство в заметках останется — его можно удалить вручную.')
+      .setName(t('setChildrenKey'))
+      .setDesc(t('setChildrenKeyDesc'))
       .addText((t) => t.setPlaceholder('children').setValue(s.childrenKey).onChange((v) => {
         s.childrenKey = v.trim() || 'children';
         this.plugin.saveSettings();
       }));
 
     new Setting(containerEl)
-      .setName('Заголовки в дереве')
-      .setDesc('Заголовки заметки показываются под ней как засечки; клик переносит к заголовку в основном окне.')
+      .setName(t('setHeadings'))
+      .setDesc(t('setHeadingsDesc'))
       .addDropdown((d) => d
-        .addOption('active', 'Только у открытой заметки')
-        .addOption('all', 'У всех заметок')
-        .addOption('none', 'Не показывать')
+        .addOption('active', t('optActive'))
+        .addOption('all', t('optAll'))
+        .addOption('none', t('optNone'))
         .setValue(s.headings)
         .onChange((v) => {
           s.headings = v;
@@ -667,47 +925,47 @@ class OutlineTreeSettingTab extends PluginSettingTab {
         }));
 
     new Setting(containerEl)
-      .setName('Цепочка родителей над заметкой')
-      .setDesc('Над открытой подзаметкой видна строка «Родитель › Подзаметка»; по родителю можно кликнуть.')
+      .setName(t('setCrumbs'))
+      .setDesc(t('setCrumbsDesc'))
       .addToggle((t) => t.setValue(s.noteBreadcrumbs).onChange((v) => {
         s.noteBreadcrumbs = v;
         this.plugin.saveSettings();
       }));
 
     new Setting(containerEl)
-      .setName('Держать подзаметки рядом с родителем')
-      .setDesc('При перемещении заметки в другую папку её подзаметки переезжают вместе с ней.')
+      .setName(t('setKeep'))
+      .setDesc(t('setKeepDesc'))
       .addToggle((t) => t.setValue(s.keepWithParent).onChange((v) => {
         s.keepWithParent = v;
         this.plugin.saveSettings();
       }));
 
     new Setting(containerEl)
-      .setName('Добавлять ссылку в родительскую заметку')
-      .setDesc('Когда заметка становится подзаметкой, в конец родителя дописывается строка «- [[Подзаметка]]».')
+      .setName(t('setAddLink'))
+      .setDesc(t('setAddLinkDesc'))
       .addToggle((t) => t.setValue(s.addLinkInParent).onChange((v) => {
         s.addLinkInParent = v;
         this.plugin.saveSettings();
       }));
 
-    new Setting(containerEl).setName('Под названием заметки').setHeading();
+    new Setting(containerEl).setName(t('hSubtitle')).setHeading();
     const tog = (name, desc, key, redraw) => new Setting(containerEl).setName(name).setDesc(desc)
       .addToggle((t) => t.setValue(!!s[key]).onChange((v) => {
         s[key] = v;
         this.plugin.saveSettings();
         if (redraw) this.display();
       }));
-    tog('Описание', 'Текст из свойства с описанием заметки.', 'subDescription', true);
-    tog('Начало текста', 'Первые слова заметки без свойств, заголовков и разметки.', 'subPreview', true);
+    tog(t('subDesc'), t('subDescDesc'), 'subDescription', true);
+    tog(t('subPreview'), t('subPreviewDesc'), 'subPreview', true);
     if (s.subPreview && s.subDescription) {
-      tog('Начало текста — только если нет описания', 'Чтобы под заметкой с описанием не было двух строк текста.', 'previewIfNoDescription', false);
+      tog(t('subPreviewIfNo'), t('subPreviewIfNoDesc'), 'previewIfNoDescription', false);
     }
-    tog('Теги', 'Теги заметки маленькими плашками.', 'subTags', false);
+    tog(t('subTags'), t('subTagsDesc'), 'subTags', false);
 
     if (s.subDescription) {
       new Setting(containerEl)
-        .setName('Свойство с описанием')
-        .setDesc('Из какого свойства брать описание заметки.')
+        .setName(t('setDescKey'))
+        .setDesc(t('setDescKeyDesc'))
         .addText((t) => t.setPlaceholder('description').setValue(s.descriptionKey).onChange((v) => {
           s.descriptionKey = v.trim() || 'description';
           this.plugin.saveSettings();
@@ -716,8 +974,8 @@ class OutlineTreeSettingTab extends PluginSettingTab {
 
     if (s.subPreview) {
       new Setting(containerEl)
-        .setName('Длина превью')
-        .setDesc('Сколько символов текста показывать (видно не больше двух строк).')
+        .setName(t('setPreviewLen'))
+        .setDesc(t('setPreviewLenDesc'))
         .addSlider((sl) => sl.setLimits(40, 300, 20).setValue(s.previewLength).setDynamicTooltip().onChange((v) => {
           s.previewLength = v;
           if (this.plugin.previews) this.plugin.previews.clear();
@@ -726,26 +984,26 @@ class OutlineTreeSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
-      .setName('Папки как ветки')
-      .setDesc('Показывать папки так же, как заметки: точкой-маркером вместо значка папки.')
+      .setName(t('setFolderBranches'))
+      .setDesc(t('setFolderBranchesDesc'))
       .addToggle((t) => t.setValue(s.foldersAsBranches).onChange((v) => {
         s.foldersAsBranches = v;
         this.plugin.saveSettings();
       }));
 
-    new Setting(containerEl).setName('Быстрые ветки').setHeading();
-    new Setting(containerEl).setDesc('Назначьте папку или заметку правой кнопкой в дереве → «Сделать быстрой веткой…». Затем в «Настройки → Горячие клавиши» найдите «Быстрая ветка N» и задайте сочетание: по нему дерево сразу погрузится в эту ветку.');
+    new Setting(containerEl).setName(t('hSlots')).setHeading();
+    new Setting(containerEl).setDesc(t('slotsDesc'));
     this.plugin.slots.forEach((id, i) => {
       if (!id) return;
       new Setting(containerEl)
         .setName(`${i + 1}. ${this.plugin.slotLabel(id)}`)
-        .setDesc(id.startsWith('folder:') ? 'Папка' : 'Заметка')
-        .addExtraButton((b) => b.setIcon('x').setTooltip('Убрать').onClick(() => this.plugin.setSlot(i, null)));
+        .setDesc(id.startsWith('folder:') ? t('folder') : t('note'))
+        .addExtraButton((b) => b.setIcon('x').setTooltip(t('remove')).onClick(() => this.plugin.setSlot(i, null)));
     });
 
     new Setting(containerEl)
-      .setName('Показывать все файлы')
-      .setDesc('Кроме заметок показывать картинки, PDF и другие вложения.')
+      .setName(t('setShowAll'))
+      .setDesc(t('setShowAllDesc'))
       .addToggle((t) => t.setValue(s.showAllFiles).onChange((v) => {
         s.showAllFiles = v;
         this.plugin.saveSettings();
@@ -761,6 +1019,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
   async onload() {
     const data = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings);
+    LANG = resolveLanguage(this.settings.language);
     const old = this.settings.subtitle; // формат 1.0: одна строка на выбор
     if (old) {
       if (old === 'description' || old === 'auto') this.settings.subDescription = true;
@@ -786,7 +1045,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
     }, 120, true);
 
     this.registerView(VIEW_TYPE, (leaf) => new OutlineTreeView(leaf, this));
-    this.addRibbonIcon('list-tree', 'Дерево заметок', () => this.activateView());
+    this.addRibbonIcon('list-tree', t('viewTitle'), () => this.activateView());
     this.settingTab = new OutlineTreeSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
     this.registerCommands();
@@ -889,43 +1148,43 @@ module.exports = class OutlineTreePlugin extends Plugin {
       if (n) fn(n);
       return true;
     };
-    this.addCommand({ id: 'open', name: 'Открыть дерево заметок', callback: () => this.activateView() });
+    this.addCommand({ id: 'open', name: t('cmdOpen'), callback: () => this.activateView() });
     for (let i = 0; i < SLOT_COUNT; i++) {
-      this.addCommand({ id: `slot-${i + 1}`, name: `Быстрая ветка ${i + 1}`, callback: () => this.openSlot(i) });
+      this.addCommand({ id: `slot-${i + 1}`, name: t('cmdSlot', { n: i + 1 }), callback: () => this.openSlot(i) });
     }
     this.addCommand({
-      id: 'assign-slot', name: 'Назначить текущую заметку быстрой веткой…',
+      id: 'assign-slot', name: t('cmdAssignSlot'),
       checkCallback: onActive((n) => new SlotSuggestModal(this.app, this, n).open()),
     });
     this.addCommand({
-      id: 'reveal', name: 'Показать текущую заметку в дереве',
+      id: 'reveal', name: t('cmdReveal'),
       checkCallback: onActive(async (n) => {
         const leaf = await this.activateView();
         if (leaf.view instanceof OutlineTreeView) leaf.view.reveal(n.af);
       }),
     });
     this.addCommand({
-      id: 'zoom-in', name: 'Погрузиться в текущую заметку',
+      id: 'zoom-in', name: t('cmdZoomIn'),
       checkCallback: onActive(async (n) => {
         const leaf = await this.activateView();
         if (leaf.view instanceof OutlineTreeView) leaf.view.zoomTo(n);
       }),
     });
     this.addCommand({
-      id: 'zoom-out', name: 'Дерево: на уровень выше',
+      id: 'zoom-out', name: t('cmdZoomOut'),
       callback: () => this.getViews().forEach((v) => v.zoomOut()),
     });
     this.addCommand({
-      id: 'zoom-home', name: 'Дерево: показать всё хранилище',
+      id: 'zoom-home', name: t('cmdZoomHome'),
       callback: () => this.getViews().forEach((v) => v.zoomTo(null)),
     });
-    this.addCommand({ id: 'new-sub-note', name: 'Новая подзаметка для текущей заметки', checkCallback: onActive((n) => this.createNote(n)) });
-    this.addCommand({ id: 'new-sibling-note', name: 'Новая заметка рядом с текущей', checkCallback: onActive((n) => this.createNote(n.parent, n)) });
-    this.addCommand({ id: 'set-parent', name: 'Сделать текущую заметку подзаметкой…', checkCallback: onActive((n) => this.pickParent(n)) });
-    this.addCommand({ id: 'detach', name: 'Вынести текущую заметку на уровень выше', checkCallback: onActive((n) => this.outdent(n)) });
-    this.addCommand({ id: 'indent', name: 'Сдвинуть текущую заметку вправо (под предыдущую)', checkCallback: onActive((n) => this.indent(n)) });
-    this.addCommand({ id: 'move-up', name: 'Переместить текущую заметку вверх', checkCallback: onActive((n) => this.shift(n, -1)) });
-    this.addCommand({ id: 'move-down', name: 'Переместить текущую заметку вниз', checkCallback: onActive((n) => this.shift(n, 1)) });
+    this.addCommand({ id: 'new-sub-note', name: t('cmdNewSub'), checkCallback: onActive((n) => this.createNote(n)) });
+    this.addCommand({ id: 'new-sibling-note', name: t('cmdNewSibling'), checkCallback: onActive((n) => this.createNote(n.parent, n)) });
+    this.addCommand({ id: 'set-parent', name: t('cmdSetParent'), checkCallback: onActive((n) => this.pickParent(n)) });
+    this.addCommand({ id: 'detach', name: t('cmdDetach'), checkCallback: onActive((n) => this.outdent(n)) });
+    this.addCommand({ id: 'indent', name: t('cmdIndent'), checkCallback: onActive((n) => this.indent(n)) });
+    this.addCommand({ id: 'move-up', name: t('cmdMoveUp'), checkCallback: onActive((n) => this.shift(n, -1)) });
+    this.addCommand({ id: 'move-down', name: t('cmdMoveDown'), checkCallback: onActive((n) => this.shift(n, 1)) });
   }
 
   /* ---------- связь с родителем ---------- */
@@ -1030,7 +1289,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
     if (id) this.slots = this.slots.map((x) => (x === id ? null : x));
     this.slots[i] = id;
     this.requestSave();
-    if (id) new Notice(`«${this.slotLabel(id)}» — быстрая ветка ${i + 1}. Горячую клавишу назначьте в «Настройки → Горячие клавиши» → «Быстрая ветка ${i + 1}».`, 8000);
+    if (id) new Notice(t('slotAssigned', { name: this.slotLabel(id), n: i + 1 }), 8000);
     const tab = this.settingTab;
     if (tab && tab.containerEl && tab.containerEl.isConnected) tab.display();
   }
@@ -1038,11 +1297,11 @@ module.exports = class OutlineTreePlugin extends Plugin {
   async openSlot(i) {
     const id = this.slots[i];
     if (!id) {
-      new Notice(`Быстрая ветка ${i + 1} не назначена. Нажмите правой кнопкой на папку или заметку в дереве → «Сделать быстрой веткой…».`);
+      new Notice(t('slotEmpty', { n: i + 1 }));
       return;
     }
     const node = this.buildTree().nodes.get(id);
-    if (!node) { new Notice('Эта ветка больше не существует'); return; }
+    if (!node) { new Notice(t('slotGone')); return; }
     const leaf = await this.activateView();
     if (leaf.view instanceof OutlineTreeView) leaf.view.zoomTo(node);
   }
@@ -1385,7 +1644,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
     if (!src || !target) return;
     const container = pos === 'inside' || pos === 'first' ? target : target.parent;
     if (!this.canMoveInto(src, container)) {
-      new Notice('Сюда переместить нельзя');
+      new Notice(t('cantMoveHere'));
       return;
     }
 
@@ -1418,7 +1677,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
       }
     } catch (err) {
       console.error('[outline-tree]', err);
-      new Notice('Не удалось переместить: ' + err.message);
+      new Notice(t('moveFailed', { err: err.message }));
       return;
     }
 
@@ -1436,7 +1695,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
   assertFree(af, folder) {
     const p = normalizePath(folder.isRoot() ? af.name : folder.path + '/' + af.name);
     if (this.app.vault.getAbstractFileByPath(p)) {
-      throw new Error(`«${af.name}» уже есть в папке «${folder.isRoot() ? '/' : folder.path}»`);
+      throw new Error(t('existsIn', { name: af.name, folder: folder.isRoot() ? '/' : folder.path }));
     }
   }
 
@@ -1451,7 +1710,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
       if (af.parent === folder) continue;
       const newPath = normalizePath(folder.isRoot() ? af.name : folder.path + '/' + af.name);
       if (this.app.vault.getAbstractFileByPath(newPath)) {
-        new Notice(`Пропущено: «${af.name}» уже есть в целевой папке`);
+        new Notice(t('skippedExists', { name: af.name }));
         continue;
       }
       await this.app.fileManager.renameFile(af, newPath);
@@ -1467,7 +1726,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
     const i = sib.indexOf(node);
     const prev = i > 0 ? sib[i - 1] : null;
     if (!prev || !this.canMoveInto(node, prev)) {
-      new Notice('Сдвинуть вправо некуда');
+      new Notice(t('cantIndent'));
       return;
     }
     await this.moveItem(node.id, prev.id, 'inside');
@@ -1476,7 +1735,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
   async outdent(node) {
     const c = node.parent;
     if (!c || !c.parent) {
-      new Notice('Уже на верхнем уровне');
+      new Notice(t('alreadyTop'));
       return;
     }
     await this.moveItem(node.id, c.id, 'after');
@@ -1532,12 +1791,12 @@ module.exports = class OutlineTreePlugin extends Plugin {
 
     const name = await promptText(
       this.app,
-      parentFile ? `Новая подзаметка для «${parentFile.basename}»` : 'Новая заметка',
-      '', 'Создать',
+      parentFile ? t('newSubFor', { name: parentFile.basename }) : t('newNote'),
+      '', t('create'),
     );
     if (!name) return;
     const clean = sanitizeName(name);
-    if (!clean) { new Notice('Недопустимое имя'); return; }
+    if (!clean) { new Notice(t('badName')); return; }
 
     try {
       const file = await this.app.vault.create(this.uniquePath(folder, clean, '.md'), '');
@@ -1550,7 +1809,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
       return file;
     } catch (err) {
       console.error('[outline-tree]', err);
-      new Notice('Не удалось создать заметку: ' + err.message);
+      new Notice(t('createNoteFailed', { err: err.message }));
     }
   }
 
@@ -1559,10 +1818,10 @@ module.exports = class OutlineTreePlugin extends Plugin {
     let container = node && node.isFolder ? node : null;
     if (!container && node) container = tree.nodes.get(idOf(node.af.parent));
     if (!container) container = tree.root;
-    const name = await promptText(this.app, 'Новая папка', '', 'Создать');
+    const name = await promptText(this.app, t('newFolder'), '', t('create'));
     if (!name) return;
     const clean = sanitizeName(name);
-    if (!clean) { new Notice('Недопустимое имя'); return; }
+    if (!clean) { new Notice(t('badName')); return; }
     try {
       const path = this.uniquePath(container.af, clean, '');
       await this.app.vault.createFolder(path);
@@ -1572,34 +1831,34 @@ module.exports = class OutlineTreePlugin extends Plugin {
       this.refresh();
     } catch (err) {
       console.error('[outline-tree]', err);
-      new Notice('Не удалось создать папку: ' + err.message);
+      new Notice(t('createFolderFailed', { err: err.message }));
     }
   }
 
   async rename(node) {
     const af = node.af;
     const current = displayName(af);
-    const name = await promptText(this.app, 'Переименовать', current, 'Переименовать');
+    const name = await promptText(this.app, t('rename'), current, t('rename'));
     if (!name || name === current) return;
     const clean = sanitizeName(name);
-    if (!clean) { new Notice('Недопустимое имя'); return; }
+    if (!clean) { new Notice(t('badName')); return; }
     const ext = isNote(af) ? '.md' : '';
     const dir = af.parent && !af.parent.isRoot() ? af.parent.path + '/' : '';
     const newPath = normalizePath(dir + clean + ext);
-    if (this.app.vault.getAbstractFileByPath(newPath)) { new Notice('Такое имя уже занято'); return; }
+    if (this.app.vault.getAbstractFileByPath(newPath)) { new Notice(t('nameTaken')); return; }
     try {
       await this.app.fileManager.renameFile(af, newPath);
     } catch (err) {
-      new Notice('Не удалось переименовать: ' + err.message);
+      new Notice(t('renameFailed', { err: err.message }));
     }
   }
 
   async remove(node) {
     const af = node.af;
     let msg = node.isFolder
-      ? `Удалить папку «${af.name}» со всем содержимым?`
-      : `Удалить «${displayName(af)}»?`;
-    if (!node.isFolder && node.children.length) msg += ' Подзаметки не удалятся — они поднимутся на уровень папки.';
+      ? t('delFolder', { name: af.name })
+      : t('delNote', { name: displayName(af) });
+    if (!node.isFolder && node.children.length) msg += ' ' + t('delKeepsSubs');
     if (!(await confirmAction(this.app, msg))) return;
     if (this.app.fileManager.trashFile) await this.app.fileManager.trashFile(af);
     else await this.app.vault.trash(af, true);
@@ -1608,28 +1867,28 @@ module.exports = class OutlineTreePlugin extends Plugin {
   fillMenu(menu, node, view) {
     const add = (title, icon, cb) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(cb));
     if (node.isFolder || isNote(node.af)) {
-      add('Погрузиться', 'zoom-in', () => view.zoomTo(node));
+      add(t('zoomIn'), 'zoom-in', () => view.zoomTo(node));
       const slot = this.slots.indexOf(node.id);
-      if (slot >= 0) add(`Убрать из быстрых веток (${slot + 1})`, 'star-off', () => this.setSlot(slot, null));
-      else add('Сделать быстрой веткой…', 'star', () => new SlotSuggestModal(this.app, this, node).open());
+      if (slot >= 0) add(t('slotRemove', { n: slot + 1 }), 'star-off', () => this.setSlot(slot, null));
+      else add(t('slotMake'), 'star', () => new SlotSuggestModal(this.app, this, node).open());
       menu.addSeparator();
     }
     if (node.isFolder) {
-      add('Новая заметка', 'file-plus', () => this.createNote(node));
-      add('Новая папка', 'folder-plus', () => this.createFolder(node));
+      add(t('newNote'), 'file-plus', () => this.createNote(node));
+      add(t('newFolder'), 'folder-plus', () => this.createFolder(node));
     } else {
       if (isNote(node.af)) {
-        add('Новая подзаметка', 'corner-down-right', () => this.createNote(node));
-        add('Новая заметка рядом', 'file-plus', () => this.createNote(node.parent, node));
+        add(t('newSubNote'), 'corner-down-right', () => this.createNote(node));
+        add(t('newNoteNext'), 'file-plus', () => this.createNote(node.parent, node));
         menu.addSeparator();
-        add('Сделать подзаметкой…', 'list-tree', () => this.pickParent(node));
-        if (node.parent && !node.parent.isFolder) add('Вынести на уровень выше', 'arrow-left', () => this.outdent(node));
+        add(t('makeSubOf'), 'list-tree', () => this.pickParent(node));
+        if (node.parent && !node.parent.isFolder) add(t('moveUpLevel'), 'arrow-left', () => this.outdent(node));
       }
-      add('Открыть в новой вкладке', 'file-symlink', () => this.app.workspace.getLeaf('tab').openFile(node.af));
+      add(t('openNewTab'), 'file-symlink', () => this.app.workspace.getLeaf('tab').openFile(node.af));
     }
     menu.addSeparator();
-    add('Переименовать', 'pencil', () => this.rename(node));
-    menu.addItem((i) => i.setTitle('Удалить').setIcon('trash-2').setWarning(true).onClick(() => this.remove(node)));
+    add(t('rename'), 'pencil', () => this.rename(node));
+    menu.addItem((i) => i.setTitle(t('delete')).setIcon('trash-2').setWarning(true).onClick(() => this.remove(node)));
     this.app.workspace.trigger('file-menu', menu, node.af, 'outline-tree', view.leaf);
   }
 };
