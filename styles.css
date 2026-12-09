@@ -1,3 +1,247 @@
+/* @settings
+
+name: Outline Tree
+id: outline-tree
+settings:
+  -
+    id: ot-h-tree
+    title: Дерево
+    type: heading
+    level: 2
+    collapsed: true
+  -
+    id: ot-title-size
+    title: Размер названий
+    type: variable-number-slider
+    default: 13
+    min: 10
+    max: 22
+    step: 1
+    format: px
+  -
+    id: ot-row-height
+    title: Минимальная высота строки
+    type: variable-number-slider
+    default: 26
+    min: 18
+    max: 40
+    step: 1
+    format: px
+  -
+    id: ot-indent
+    title: Отступ вложенных уровней
+    type: variable-number-slider
+    default: 17
+    min: 8
+    max: 32
+    step: 1
+    format: px
+  -
+    id: ot-folders-regular
+    title: Папки обычным шрифтом (не жирным)
+    type: class-toggle
+  -
+    id: ot-always-show-add
+    title: Всегда показывать кнопку «+»
+    type: class-toggle
+  -
+    id: ot-h-bullets
+    title: Маркеры и линии
+    type: heading
+    level: 2
+    collapsed: true
+  -
+    id: ot-bullet-size
+    title: Размер точки-маркера
+    type: variable-number-slider
+    default: 6
+    min: 3
+    max: 12
+    step: 1
+    format: px
+  -
+    id: ot-bullet-color
+    title: Цвет точки-маркера
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#8a8a8a'
+    default-dark: '#999999'
+  -
+    id: ot-hide-guides
+    title: Скрыть направляющие линии
+    type: class-toggle
+  -
+    id: ot-guide-color
+    title: Цвет направляющих линий
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#e0e0e0'
+    default-dark: '#363636'
+  -
+    id: ot-h-desc
+    title: Описание
+    type: heading
+    level: 2
+    collapsed: true
+  -
+    id: ot-desc-size
+    title: Размер шрифта описания
+    type: variable-number-slider
+    default: 12
+    min: 9
+    max: 18
+    step: 1
+    format: px
+  -
+    id: ot-desc-color
+    title: Цвет описания
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#5c5c5c'
+    default-dark: '#b3b3b3'
+  -
+    id: ot-desc-lines
+    title: Сколько строк описания показывать
+    type: variable-number-slider
+    default: 2
+    min: 1
+    max: 6
+    step: 1
+  -
+    id: ot-desc-italic
+    title: Описание курсивом
+    type: class-toggle
+  -
+    id: ot-h-preview
+    title: Начало текста
+    type: heading
+    level: 2
+    collapsed: true
+  -
+    id: ot-preview-size
+    title: Размер шрифта превью
+    type: variable-number-slider
+    default: 12
+    min: 9
+    max: 18
+    step: 1
+    format: px
+  -
+    id: ot-preview-color
+    title: Цвет превью
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#ababab'
+    default-dark: '#666666'
+  -
+    id: ot-preview-lines
+    title: Сколько строк превью показывать
+    type: variable-number-slider
+    default: 2
+    min: 1
+    max: 6
+    step: 1
+  -
+    id: ot-h-tags
+    title: Теги
+    type: heading
+    level: 2
+    collapsed: true
+  -
+    id: ot-tag-size
+    title: Размер шрифта тегов
+    type: variable-number-slider
+    default: 12
+    min: 9
+    max: 16
+    step: 1
+    format: px
+  -
+    id: ot-tag-color
+    title: Цвет текста тегов
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#7c3aed'
+    default-dark: '#a78bfa'
+  -
+    id: ot-tag-bg
+    title: Фон тегов
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#7c3aed1a'
+    default-dark: '#a78bfa26'
+  -
+    id: ot-h-headings
+    title: Заголовки-засечки
+    type: heading
+    level: 2
+    collapsed: true
+  -
+    id: ot-heading-size
+    title: Размер шрифта заголовков
+    type: variable-number-slider
+    default: 12
+    min: 9
+    max: 18
+    step: 1
+    format: px
+  -
+    id: ot-heading-color
+    title: Цвет заголовков
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#5c5c5c'
+    default-dark: '#b3b3b3'
+  -
+    id: ot-tick-color
+    title: Цвет засечек
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#ababab'
+    default-dark: '#666666'
+  -
+    id: ot-tick-width
+    title: Длина засечки
+    type: variable-number-slider
+    default: 9
+    min: 4
+    max: 16
+    step: 1
+    format: px
+  -
+    id: ot-h-crumbs
+    title: Цепочка родителей над заметкой
+    type: heading
+    level: 2
+    collapsed: true
+  -
+    id: ot-crumbs-size
+    title: Размер шрифта цепочки
+    type: variable-number-slider
+    default: 12
+    min: 9
+    max: 18
+    step: 1
+    format: px
+  -
+    id: ot-crumbs-color
+    title: Цвет цепочки
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#5c5c5c'
+    default-dark: '#b3b3b3'
+
+*/
+
 .ot-view.view-content {
   display: flex;
   flex-direction: column;
@@ -338,4 +582,142 @@
 
 .ot-note-crumb.is-current:hover {
   background-color: transparent;
+}
+
+/* ---------- строки под названием ---------- */
+.ot-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ot-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 1px;
+}
+
+.ot-sub.is-empty,
+.ot-subtitle.is-empty {
+  display: none;
+}
+
+.ot-subtitle {
+  font-size: var(--font-ui-smaller);
+  line-height: 1.3;
+  color: var(--text-faint);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.ot-desc {
+  color: var(--text-muted);
+}
+
+.ot-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.ot-tag {
+  padding: 0 5px;
+  border-radius: var(--radius-s);
+  background-color: var(--tag-background, var(--background-modifier-hover));
+  color: var(--tag-color, var(--text-accent));
+  font-size: var(--font-ui-smaller);
+}
+
+/* если есть подписи, маркер и стрелка стоят у первой строки */
+.ot-row:has(.ot-sub:not(.is-empty)) {
+  align-items: flex-start;
+  padding-top: 3px;
+  padding-bottom: 4px;
+}
+
+.ot-row:has(.ot-sub:not(.is-empty)) .ot-toggle,
+.ot-row:has(.ot-sub:not(.is-empty)) .ot-icon,
+.ot-row:has(.ot-sub:not(.is-empty)) .ot-add {
+  margin-top: 1px;
+}
+
+.ot-row.is-active .ot-subtitle {
+  color: var(--text-muted);
+}
+
+/* ---------- настраиваемое через Style Settings ----------
+   Если значение не задано, берутся цвета и размеры текущей темы. */
+.ot-row {
+  font-size: var(--ot-title-size, var(--nav-item-size));
+  min-height: var(--ot-row-height, 26px);
+}
+
+.ot-children {
+  margin-left: var(--ot-indent, 17px);
+  border-left-color: var(--ot-guide-color, var(--indentation-guide-color, var(--background-modifier-border)));
+}
+
+body.ot-hide-guides .ot-children {
+  border-left-color: transparent;
+}
+
+body.ot-folders-regular .ot-folder .ot-title {
+  font-weight: inherit;
+}
+
+body.ot-always-show-add .ot-add.clickable-icon {
+  opacity: 0.6;
+}
+
+.ot-bullet::before {
+  width: var(--ot-bullet-size, 6px);
+  height: var(--ot-bullet-size, 6px);
+  background-color: var(--ot-bullet-color, var(--text-muted));
+}
+
+.ot-desc,
+.ot-row.is-active .ot-desc {
+  font-size: var(--ot-desc-size, var(--font-ui-smaller));
+  color: var(--ot-desc-color, var(--text-muted));
+  -webkit-line-clamp: var(--ot-desc-lines, 2);
+}
+
+body.ot-desc-italic .ot-desc {
+  font-style: italic;
+}
+
+.ot-preview {
+  font-size: var(--ot-preview-size, var(--font-ui-smaller));
+  color: var(--ot-preview-color, var(--text-faint));
+  -webkit-line-clamp: var(--ot-preview-lines, 2);
+}
+
+.ot-row.is-active .ot-preview {
+  color: var(--ot-preview-color, var(--text-muted));
+}
+
+.ot-tag {
+  font-size: var(--ot-tag-size, var(--font-ui-smaller));
+  color: var(--ot-tag-color, var(--tag-color, var(--text-accent)));
+  background-color: var(--ot-tag-bg, var(--tag-background, var(--background-modifier-hover)));
+}
+
+.ot-heading {
+  font-size: var(--ot-heading-size, var(--font-ui-smaller));
+  color: var(--ot-heading-color, var(--text-muted));
+}
+
+.ot-heading-mark::before {
+  width: var(--ot-tick-width, 9px);
+  background-color: var(--ot-tick-color, var(--text-faint));
+}
+
+.ot-note-crumbs {
+  font-size: var(--ot-crumbs-size, var(--font-ui-smaller));
+  color: var(--ot-crumbs-color, var(--text-muted));
 }

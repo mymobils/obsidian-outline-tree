@@ -36,6 +36,10 @@ children:
 - **Погружение.** Клик по точке-маркеру заметки (или по значку папки) оставляет на экране только её ветку. Сверху путь `⌂ › Папка › Родитель`, по нему можно подняться. Также `Alt+→` / `Alt+←` и пункт «Погрузиться» в меню.
 - **Цепочка над заметкой.** Над открытой подзаметкой видна строка «Родитель › Подзаметка», по родителю можно перейти.
 - **Заголовки-засечки.** Под открытой заметкой в дереве видны её заголовки с маркерами-чёрточками. Клик переносит к заголовку в основном окне.
+- **Подписи под названием.** По желанию под заметкой показываются описание (из свойства `description`), начало текста и теги — по отдельности или вместе.
+- **Быстрые ветки.** Правой кнопкой на папке или заметке → «Сделать быстрой веткой…», затем в «Настройки → Горячие клавиши» задайте сочетание для «Быстрая ветка N». По нему дерево сразу погружается в эту ветку. Таких веток может быть до девяти.
+- **Папки как ветки.** Папки можно показывать точкой-маркером, как заметки.
+- **Оформление.** Если установлен плагин Style Settings, в нём появится раздел Outline Tree: размеры, цвета, отступы, линии, вид тегов и заголовков.
 - **Клавиатура.** Кликните по пустому месту панели и выберите строку стрелками `↑/↓`, затем:
   - `Tab`: сделать подзаметкой предыдущей;
   - `Shift+Tab`: вынести на уровень выше;
@@ -53,6 +57,8 @@ children:
 - цепочка родителей над заметкой;
 - держать подзаметки в папке родителя;
 - показывать не только заметки, но и вложения.
+- что показывать под названием: описание, начало текста, теги;
+- папки как ветки.
 
 ## Установка
 
@@ -81,6 +87,9 @@ A sidebar that shows your folders and notes as a collapsible outline, like Workf
 - **Zoom.** Click a note's bullet to focus on its branch. Breadcrumbs at the top lead back up.
 - **Parent breadcrumbs** appear above an open sub-note.
 - **Headings** of the open note appear in the tree as small ticks. Click one to jump to it.
+- **Subtitles.** Optionally show a description, the first lines of text, and tags under each note.
+- **Quick branches.** Assign up to nine folders or notes to hotkeys that zoom the tree straight into them.
+- **Styling** through the Style Settings plugin.
 - **Keyboard.** `Tab` / `Shift+Tab` to indent or outdent, `Alt+↑/↓` to reorder, `Alt+→/←` to zoom in or out.
 
 Install it with BRAT (`https://github.com/mymobils/obsidian-outline-tree`), or copy `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/outline-tree/`.

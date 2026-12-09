@@ -2,7 +2,7 @@
 
 const {
   Plugin, ItemView, TFile, TFolder, Menu, Modal, Notice, Setting, PluginSettingTab,
-  FuzzySuggestModal, Keymap, setIcon, normalizePath, debounce,
+  FuzzySuggestModal, Keymap, setIcon, normalizePath, debounce, getAllTags,
 } = require('obsidian');
 
 const VIEW_TYPE = 'outline-tree-view';
@@ -16,6 +16,13 @@ const DEFAULT_SETTINGS = {
   showAllFiles: false,      // показывать не только .md
   headings: 'active',       // заголовки-засечки: 'active' — у открытой заметки, 'all' — у всех, 'none'
   noteBreadcrumbs: true,    // цепочка родителей над открытой заметкой
+  subDescription: false,    // под названием: описание из свойства
+  subTags: false,           // под названием: теги
+  subPreview: false,        // под названием: начало текста
+  previewIfNoDescription: false, // начало текста — только если нет описания
+  descriptionKey: 'description', // свойство с описанием заметки
+  previewLength: 120,       // сколько символов текста показывать в превью
+  foldersAsBranches: false, // папки выглядят как ветки аутлайна (точка вместо значка)
 };
 
 const idOf = (af) => (af instanceof TFolder ? 'folder:' : 'file:') + af.path;
@@ -301,7 +308,12 @@ class OutlineTreeView extends ItemView {
 
     const icon = row.createDiv('ot-icon');
     if (node.isFolder) {
-      setIcon(icon, open ? 'folder-open' : 'folder');
+      if (this.plugin.settings.foldersAsBranches) {
+        icon.addClass('ot-bullet', 'ot-folder-bullet');
+        if (hasKids && !open) icon.addClass('has-hidden');
+      } else {
+        setIcon(icon, open ? 'folder-open' : 'folder');
+      }
     } else if (isNote(node.af)) {
       icon.addClass('ot-bullet');
       if (hasKids && !open) icon.addClass('has-hidden');
@@ -309,7 +321,13 @@ class OutlineTreeView extends ItemView {
       setIcon(icon, 'file');
     }
 
-    row.createDiv({ cls: 'ot-title', text: displayName(node.af) });
+    const text = row.createDiv('ot-text');
+    text.createDiv({ cls: 'ot-title', text: displayName(node.af) });
+    if (isNote(node.af) && this.plugin.hasSubtitle()) {
+      const sub = text.createDiv('ot-sub');
+      sub.dataset.path = node.af.path;
+      this.plugin.fillSubtitle(sub, node.af);
+    }
 
     if (node.isFolder || isNote(node.af)) {
       const add = row.createDiv({
@@ -583,6 +601,23 @@ class OutlineTreeView extends ItemView {
 /* Настройки                                                           */
 /* ------------------------------------------------------------------ */
 
+const SLOT_COUNT = 9;
+
+class SlotSuggestModal extends FuzzySuggestModal {
+  constructor(app, plugin, node) {
+    super(app);
+    this.plugin = plugin;
+    this.node = node;
+    this.setPlaceholder(`Номер быстрой ветки для «${displayName(node.af)}»`);
+  }
+  getItems() { return Array.from({ length: SLOT_COUNT }, (_, i) => i); }
+  getItemText(i) {
+    const id = this.plugin.slots[i];
+    return `${i + 1} — ${id ? this.plugin.slotLabel(id) + ' (заменить)' : 'свободно'}`;
+  }
+  onChooseItem(i) { this.plugin.setSlot(i, this.node.id); }
+}
+
 class OutlineTreeSettingTab extends PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
@@ -655,6 +690,59 @@ class OutlineTreeSettingTab extends PluginSettingTab {
         this.plugin.saveSettings();
       }));
 
+    new Setting(containerEl).setName('Под названием заметки').setHeading();
+    const tog = (name, desc, key, redraw) => new Setting(containerEl).setName(name).setDesc(desc)
+      .addToggle((t) => t.setValue(!!s[key]).onChange((v) => {
+        s[key] = v;
+        this.plugin.saveSettings();
+        if (redraw) this.display();
+      }));
+    tog('Описание', 'Текст из свойства с описанием заметки.', 'subDescription', true);
+    tog('Начало текста', 'Первые слова заметки без свойств, заголовков и разметки.', 'subPreview', true);
+    if (s.subPreview && s.subDescription) {
+      tog('Начало текста — только если нет описания', 'Чтобы под заметкой с описанием не было двух строк текста.', 'previewIfNoDescription', false);
+    }
+    tog('Теги', 'Теги заметки маленькими плашками.', 'subTags', false);
+
+    if (s.subDescription) {
+      new Setting(containerEl)
+        .setName('Свойство с описанием')
+        .setDesc('Из какого свойства брать описание заметки.')
+        .addText((t) => t.setPlaceholder('description').setValue(s.descriptionKey).onChange((v) => {
+          s.descriptionKey = v.trim() || 'description';
+          this.plugin.saveSettings();
+        }));
+    }
+
+    if (s.subPreview) {
+      new Setting(containerEl)
+        .setName('Длина превью')
+        .setDesc('Сколько символов текста показывать (видно не больше двух строк).')
+        .addSlider((sl) => sl.setLimits(40, 300, 20).setValue(s.previewLength).setDynamicTooltip().onChange((v) => {
+          s.previewLength = v;
+          if (this.plugin.previews) this.plugin.previews.clear();
+          this.plugin.saveSettings();
+        }));
+    }
+
+    new Setting(containerEl)
+      .setName('Папки как ветки')
+      .setDesc('Показывать папки так же, как заметки: точкой-маркером вместо значка папки.')
+      .addToggle((t) => t.setValue(s.foldersAsBranches).onChange((v) => {
+        s.foldersAsBranches = v;
+        this.plugin.saveSettings();
+      }));
+
+    new Setting(containerEl).setName('Быстрые ветки').setHeading();
+    new Setting(containerEl).setDesc('Назначьте папку или заметку правой кнопкой в дереве → «Сделать быстрой веткой…». Затем в «Настройки → Горячие клавиши» найдите «Быстрая ветка N» и задайте сочетание: по нему дерево сразу погрузится в эту ветку.');
+    this.plugin.slots.forEach((id, i) => {
+      if (!id) return;
+      new Setting(containerEl)
+        .setName(`${i + 1}. ${this.plugin.slotLabel(id)}`)
+        .setDesc(id.startsWith('folder:') ? 'Папка' : 'Заметка')
+        .addExtraButton((b) => b.setIcon('x').setTooltip('Убрать').onClick(() => this.plugin.setSlot(i, null)));
+    });
+
     new Setting(containerEl)
       .setName('Показывать все файлы')
       .setDesc('Кроме заметок показывать картинки, PDF и другие вложения.')
@@ -673,9 +761,18 @@ module.exports = class OutlineTreePlugin extends Plugin {
   async onload() {
     const data = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings);
+    const old = this.settings.subtitle; // формат 1.0: одна строка на выбор
+    if (old) {
+      if (old === 'description' || old === 'auto') this.settings.subDescription = true;
+      if (old === 'tags') this.settings.subTags = true;
+      if (old === 'preview' || old === 'auto') this.settings.subPreview = true;
+      if (old === 'auto') this.settings.previewIfNoDescription = true;
+      delete this.settings.subtitle;
+    }
     this.order = data.order || {};   // id контейнера -> упорядоченный список id детей
     this.fold = data.fold || {};     // id -> раскрыт ли узел
     this.opened = !!data.opened;
+    this.slots = Array.from({ length: SLOT_COUNT }, (_, i) => (data.slots && data.slots[i]) || null);
     this.parentSig = new Map();      // путь файла -> сырое значение parent (чтобы не перерисовывать на каждый символ)
     this.headingSigs = new Map();    // путь файла -> отпечаток показанных заголовков
 
@@ -690,7 +787,8 @@ module.exports = class OutlineTreePlugin extends Plugin {
 
     this.registerView(VIEW_TYPE, (leaf) => new OutlineTreeView(leaf, this));
     this.addRibbonIcon('list-tree', 'Дерево заметок', () => this.activateView());
-    this.addSettingTab(new OutlineTreeSettingTab(this.app, this));
+    this.settingTab = new OutlineTreeSettingTab(this.app, this);
+    this.addSettingTab(this.settingTab);
     this.registerCommands();
 
     this.app.workspace.onLayoutReady(() => {
@@ -709,6 +807,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
         this.refresh();
       }));
       this.registerEvent(metadataCache.on('changed', (file) => {
+        this.updateSubtitles(file);
         const a = this.parentChanged(file);
         const b = this.headingsChanged(file);
         if (a || b) this.refresh();
@@ -743,7 +842,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
   }
 
   persist() {
-    return this.saveData({ settings: this.settings, order: this.order, fold: this.fold, opened: this.opened });
+    return this.saveData({ settings: this.settings, order: this.order, fold: this.fold, opened: this.opened, slots: this.slots });
   }
 
   saveSettings() {
@@ -791,6 +890,13 @@ module.exports = class OutlineTreePlugin extends Plugin {
       return true;
     };
     this.addCommand({ id: 'open', name: 'Открыть дерево заметок', callback: () => this.activateView() });
+    for (let i = 0; i < SLOT_COUNT; i++) {
+      this.addCommand({ id: `slot-${i + 1}`, name: `Быстрая ветка ${i + 1}`, callback: () => this.openSlot(i) });
+    }
+    this.addCommand({
+      id: 'assign-slot', name: 'Назначить текущую заметку быстрой веткой…',
+      checkCallback: onActive((n) => new SlotSuggestModal(this.app, this, n).open()),
+    });
     this.addCommand({
       id: 'reveal', name: 'Показать текущую заметку в дереве',
       checkCallback: onActive(async (n) => {
@@ -910,6 +1016,117 @@ module.exports = class OutlineTreePlugin extends Plugin {
     } finally {
       this.syncing = false;
       if (this.syncAgain) { this.syncAgain = false; this.requestSync(); }
+    }
+  }
+
+  /* ---------- быстрые ветки (горячие клавиши) ---------- */
+
+  slotLabel(id) {
+    const af = this.app.vault.getAbstractFileByPath(id.replace(/^(folder|file):/, ''));
+    return af ? displayName(af) : id.replace(/^(folder|file):/, '');
+  }
+
+  setSlot(i, id) {
+    if (id) this.slots = this.slots.map((x) => (x === id ? null : x));
+    this.slots[i] = id;
+    this.requestSave();
+    if (id) new Notice(`«${this.slotLabel(id)}» — быстрая ветка ${i + 1}. Горячую клавишу назначьте в «Настройки → Горячие клавиши» → «Быстрая ветка ${i + 1}».`, 8000);
+    const tab = this.settingTab;
+    if (tab && tab.containerEl && tab.containerEl.isConnected) tab.display();
+  }
+
+  async openSlot(i) {
+    const id = this.slots[i];
+    if (!id) {
+      new Notice(`Быстрая ветка ${i + 1} не назначена. Нажмите правой кнопкой на папку или заметку в дереве → «Сделать быстрой веткой…».`);
+      return;
+    }
+    const node = this.buildTree().nodes.get(id);
+    if (!node) { new Notice('Эта ветка больше не существует'); return; }
+    const leaf = await this.activateView();
+    if (leaf.view instanceof OutlineTreeView) leaf.view.zoomTo(node);
+  }
+
+  /* ---------- строка под названием: описание, теги, превью ---------- */
+
+  descriptionOf(file) {
+    const cache = this.app.metadataCache.getFileCache(file);
+    const fm = cache && cache.frontmatter;
+    let v = fm ? fm[this.settings.descriptionKey] : undefined;
+    if (Array.isArray(v)) v = v.join(', ');
+    return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
+  }
+
+  tagsOf(file) {
+    const cache = this.app.metadataCache.getFileCache(file);
+    if (!cache) return [];
+    return Array.from(new Set(getAllTags(cache) || []));
+  }
+
+  // первые строки текста без свойств, заголовков и разметки
+  async previewOf(file) {
+    if (!this.previews) this.previews = new Map();
+    const hit = this.previews.get(file.path);
+    if (hit && hit.mtime === file.stat.mtime) return hit.text;
+    let data = await this.app.vault.cachedRead(file);
+    const cache = this.app.metadataCache.getFileCache(file);
+    if (cache && cache.frontmatterPosition) data = data.split('\n').slice(cache.frontmatterPosition.end.line + 1).join('\n');
+    else data = data.replace(/^---\n[\s\S]*?\n---\n?/, '');
+    const text = data
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/%%[\s\S]*?%%/g, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/!\[\[[^\]]*\]\]/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/^\s*#{1,6}\s+.*$/gm, ' ')
+      .replace(/^\s*>\s?\[![^\]]*\][+-]?/gm, ' ')
+      .replace(/^\s*([-*+]|\d+\.)\s+(\[.\]\s+)?/gm, '')
+      .replace(/^\s*>\s?/gm, '');
+    const clean = cleanHeading(text).replace(/\s+/g, ' ').replace(/\s+([.,;:!?…])/g, '$1').trim();
+    const max = Math.max(20, Number(this.settings.previewLength) || 120);
+    const out = clean.length > max ? clean.slice(0, max).replace(/\s+\S*$/, '') + '…' : clean;
+    this.previews.set(file.path, { mtime: file.stat.mtime, text: out });
+    return out;
+  }
+
+  hasSubtitle() {
+    const st = this.settings;
+    return st.subDescription || st.subTags || st.subPreview;
+  }
+
+  // под названием может быть сразу несколько строк: описание, начало текста, теги
+  fillSubtitle(el, file) {
+    const st = this.settings;
+    const sync = () => el.toggleClass('is-empty', !el.querySelector(':scope > :not(.is-empty)'));
+    el.empty();
+    const desc = st.subDescription ? this.descriptionOf(file) : '';
+    if (desc) el.createDiv({ cls: 'ot-subtitle ot-desc', text: desc });
+    if (st.subPreview && !(st.previewIfNoDescription && this.descriptionOf(file))) {
+      const pe = el.createDiv('ot-subtitle ot-preview is-empty');
+      this.previewOf(file).then((t) => {
+        pe.setText(t || '');
+        pe.toggleClass('is-empty', !t);
+        sync();
+      }, () => {});
+    }
+    if (st.subTags) {
+      const tags = this.tagsOf(file);
+      if (tags.length) {
+        const te = el.createDiv('ot-tags');
+        for (const t of tags) te.createSpan({ cls: 'ot-tag', text: t });
+      }
+    }
+    sync();
+  }
+
+  // после правки заметки обновляем только её строку, без перерисовки дерева
+  updateSubtitles(file) {
+    if (!this.hasSubtitle()) return;
+    for (const v of this.getViews()) {
+      if (!v.listEl) continue;
+      v.listEl.querySelectorAll('.ot-sub').forEach((el) => {
+        if (el.dataset.path === file.path) this.fillSubtitle(el, file);
+      });
     }
   }
 
@@ -1142,6 +1359,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
       if (v.selectedId) v.selectedId = fn(v.selectedId);
       if (v.zoomId) v.zoomId = fn(v.zoomId);
     }
+    if (this.slots) this.slots = this.slots.map((id) => (id ? fn(id) : null));
     this.requestSave();
   }
 
@@ -1386,6 +1604,9 @@ module.exports = class OutlineTreePlugin extends Plugin {
     const add = (title, icon, cb) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(cb));
     if (node.isFolder || isNote(node.af)) {
       add('Погрузиться', 'zoom-in', () => view.zoomTo(node));
+      const slot = this.slots.indexOf(node.id);
+      if (slot >= 0) add(`Убрать из быстрых веток (${slot + 1})`, 'star-off', () => this.setSlot(slot, null));
+      else add('Сделать быстрой веткой…', 'star', () => new SlotSuggestModal(this.app, this, node).open());
       menu.addSeparator();
     }
     if (node.isFolder) {
