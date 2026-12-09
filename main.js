@@ -1,0 +1,1409 @@
+'use strict';
+
+const {
+  Plugin, ItemView, TFile, TFolder, Menu, Modal, Notice, Setting, PluginSettingTab,
+  FuzzySuggestModal, Keymap, setIcon, normalizePath, debounce,
+} = require('obsidian');
+
+const VIEW_TYPE = 'outline-tree-view';
+
+const DEFAULT_SETTINGS = {
+  parentKey: 'parent',      // свойство во frontmatter, где хранится ссылка на родителя
+  syncChildren: true,       // вести у родителя список подзаметок
+  childrenKey: 'children',  // свойство со списком подзаметок
+  keepWithParent: true,     // держать подзаметки в той же папке, что и родитель
+  addLinkInParent: false,   // дописывать ссылку на подзаметку в текст родителя
+  showAllFiles: false,      // показывать не только .md
+  headings: 'active',       // заголовки-засечки: 'active' — у открытой заметки, 'all' — у всех, 'none'
+  noteBreadcrumbs: true,    // цепочка родителей над открытой заметкой
+};
+
+const idOf = (af) => (af instanceof TFolder ? 'folder:' : 'file:') + af.path;
+const isNote = (af) => af instanceof TFile && af.extension === 'md';
+const displayName = (af) => (af instanceof TFolder ? af.name : af.extension === 'md' ? af.basename : af.name);
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+// убираем разметку из текста заголовка: [[a|b]] -> b, **x** -> x
+function cleanHeading(text) {
+  return text
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`~=]{1,3}/g, '')
+    .trim();
+}
+
+function sanitizeName(name) {
+  return name.replace(/[\\/:*?"<>|#^[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/* ------------------------------------------------------------------ */
+/* Модальные окна                                                      */
+/* ------------------------------------------------------------------ */
+
+class TextPromptModal extends Modal {
+  constructor(app, title, value, cta, resolve) {
+    super(app);
+    this.title = title;
+    this.value = value;
+    this.cta = cta;
+    this.resolve = resolve;
+    this.done = false;
+  }
+  onOpen() {
+    this.titleEl.setText(this.title);
+    const input = this.contentEl.createEl('input', { type: 'text', cls: 'ot-prompt-input' });
+    input.value = this.value;
+    const submit = () => {
+      const v = input.value.trim();
+      if (!v) return;
+      this.done = true;
+      this.resolve(v);
+      this.close();
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); }
+    });
+    new Setting(this.contentEl)
+      .addButton((b) => b.setButtonText(this.cta).setCta().onClick(submit))
+      .addButton((b) => b.setButtonText('Отмена').onClick(() => this.close()));
+    window.setTimeout(() => { input.focus(); input.select(); }, 0);
+  }
+  onClose() {
+    this.contentEl.empty();
+    if (!this.done) this.resolve(null);
+  }
+}
+
+const promptText = (app, title, value = '', cta = 'Готово') =>
+  new Promise((resolve) => new TextPromptModal(app, title, value, cta, resolve).open());
+
+class ConfirmModal extends Modal {
+  constructor(app, message, resolve) {
+    super(app);
+    this.message = message;
+    this.resolve = resolve;
+    this.done = false;
+  }
+  onOpen() {
+    this.titleEl.setText('Подтверждение');
+    this.contentEl.createEl('p', { text: this.message });
+    new Setting(this.contentEl)
+      .addButton((b) => b.setButtonText('Удалить').setWarning().onClick(() => {
+        this.done = true; this.resolve(true); this.close();
+      }))
+      .addButton((b) => b.setButtonText('Отмена').onClick(() => this.close()));
+  }
+  onClose() {
+    this.contentEl.empty();
+    if (!this.done) this.resolve(false);
+  }
+}
+
+const confirmAction = (app, message) =>
+  new Promise((resolve) => new ConfirmModal(app, message, resolve).open());
+
+class NoteSuggestModal extends FuzzySuggestModal {
+  constructor(app, files, onChoose) {
+    super(app);
+    this.files = files;
+    this.onChoose = onChoose;
+    this.setPlaceholder('Под какую заметку поместить?');
+  }
+  getItems() { return this.files; }
+  getItemText(f) { return f.path.replace(/\.md$/, ''); }
+  onChooseItem(f) { this.onChoose(f); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Панель-дерево                                                       */
+/* ------------------------------------------------------------------ */
+
+class OutlineTreeView extends ItemView {
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.plugin = plugin;
+    this.tree = null;
+    this.visible = [];
+    this.selectedId = null;
+    this.activeId = null;
+    this.dragId = null;
+    this.dropTarget = null;
+    this.zoomId = null;   // узел, в который «погрузились»
+    this.base = null;     // фактический корень отображения
+  }
+
+  getViewType() { return VIEW_TYPE; }
+  getDisplayText() { return 'Дерево заметок'; }
+  getIcon() { return 'list-tree'; }
+
+  // зум сохраняется в раскладке Obsidian и переживает перезапуск
+  getState() {
+    const s = super.getState();
+    s.zoom = this.zoomId;
+    return s;
+  }
+
+  async setState(state, result) {
+    if (state && 'zoom' in state) this.zoomId = typeof state.zoom === 'string' ? state.zoom : null;
+    await super.setState(state, result);
+    this.render();
+  }
+
+  zoomTo(node) {
+    this.zoomId = node && node.parent ? node.id : null;
+    this.selectedId = null;
+    if (node && node.parent) this.plugin.fold[node.id] = true;
+    this.render();
+    this.app.workspace.requestSaveLayout();
+    if (this.listEl) this.listEl.focus();
+  }
+
+  zoomOut() {
+    if (this.base && this.base.parent) {
+      const from = this.base;
+      this.zoomTo(this.base.parent);
+      this.select(from.id, true);
+    }
+  }
+
+  async onOpen() {
+    const el = this.contentEl;
+    el.empty();
+    el.addClass('ot-view');
+
+    const header = el.createDiv('nav-header');
+    const btns = header.createDiv('nav-buttons-container');
+    this.headerButton(btns, 'file-plus', 'Новая заметка', () => this.newNoteFromSelection());
+    this.headerButton(btns, 'folder-plus', 'Новая папка', () => this.newFolderFromSelection());
+    this.headerButton(btns, 'crosshair', 'Показать текущую заметку', () => {
+      const f = this.app.workspace.getActiveFile();
+      if (f) this.reveal(f);
+    });
+    this.headerButton(btns, 'chevrons-down-up', 'Свернуть всё', () => this.plugin.collapseAll());
+
+    this.zoomEl = el.createDiv('ot-zoom');
+    this.listEl = el.createDiv({ cls: 'ot-list', attr: { tabindex: '0' } });
+    this.bindEvents();
+    this.render();
+  }
+
+  headerButton(parent, icon, label, cb) {
+    const b = parent.createDiv({ cls: 'clickable-icon nav-action-button', attr: { 'aria-label': label } });
+    setIcon(b, icon);
+    b.addEventListener('click', cb);
+  }
+
+  /* ---------- отрисовка ---------- */
+
+  render() {
+    if (!this.listEl) return;
+    const tree = this.plugin.buildTree();
+    this.tree = tree;
+    const scroll = this.listEl.scrollTop;
+    this.listEl.empty();
+    this.visible = [];
+    const active = this.app.workspace.getActiveFile();
+    this.activeId = active ? idOf(active) : null;
+
+    let base = this.zoomId ? tree.nodes.get(this.zoomId) : null;
+    if (!base) { base = tree.root; this.zoomId = null; }
+    this.base = base;
+    this.renderZoomHeader();
+
+    const showHeadings = base !== tree.root && this.plugin.showHeadingsFor(base, this.activeId);
+    if (showHeadings) this.renderHeadings(base.af, this.listEl);
+    if (!base.children.length && !showHeadings) {
+      this.listEl.createDiv({
+        cls: 'ot-empty',
+        text: base === tree.root ? 'Здесь пока пусто. Нажмите «Новая заметка».' : 'Пока пусто. Нажмите «+», чтобы добавить.',
+      });
+    }
+    for (const n of base.children) this.renderNode(n, this.listEl);
+    this.listEl.scrollTop = scroll;
+  }
+
+  renderZoomHeader() {
+    const el = this.zoomEl;
+    el.empty();
+    const base = this.base;
+    const root = this.tree.root;
+    el.toggleClass('is-hidden', base === root);
+    if (base === root) return;
+
+    const crumbs = el.createDiv('ot-crumbs');
+    const chain = [];
+    for (let p = base.parent; p; p = p.parent) chain.unshift(p);
+    for (const n of chain) {
+      const c = crumbs.createSpan({ cls: 'ot-crumb', attr: n === root ? { 'aria-label': 'Всё хранилище' } : {} });
+      if (n === root) setIcon(c, 'home');
+      else c.setText(displayName(n.af));
+      c.addEventListener('click', () => {
+        this.zoomTo(n);
+      });
+      crumbs.createSpan({ cls: 'ot-crumb-sep', text: '›' });
+    }
+
+    const titleRow = el.createDiv('ot-zoom-title-row');
+    const title = titleRow.createDiv({ cls: 'ot-zoom-title', text: displayName(base.af) });
+    if (base.id === this.activeId) title.addClass('is-active');
+    if (isNote(base.af)) {
+      title.addEventListener('click', (e) => this.app.workspace.getLeaf(Keymap.isModEvent(e)).openFile(base.af));
+    }
+    if (base.isFolder || isNote(base.af)) {
+      const add = titleRow.createDiv({
+        cls: 'clickable-icon ot-zoom-add',
+        attr: { 'aria-label': base.isFolder ? 'Новая заметка в папке' : 'Новая подзаметка' },
+      });
+      setIcon(add, 'plus');
+      add.addEventListener('click', () => this.plugin.createNote(base));
+    }
+    const up = titleRow.createDiv({ cls: 'clickable-icon', attr: { 'aria-label': 'На уровень выше (Alt+←)' } });
+    setIcon(up, 'arrow-up-left');
+    up.addEventListener('click', () => this.zoomOut());
+  }
+
+  // заголовки заметки — «засечки», по клику переход к месту в основном окне
+  renderHeadings(file, parentEl) {
+    const hs = this.plugin.headingsOf(file);
+    if (!hs.length) return;
+    this.plugin.headingSigs.set(file.path, this.plugin.headingSig(file));
+    const box = parentEl.createDiv('ot-headings');
+    const min = Math.min.apply(null, hs.map((h) => h.level));
+    hs.forEach((h, i) => {
+      const row = box.createDiv({ cls: 'ot-heading', attr: { 'aria-label': h.heading } });
+      row.dataset.file = file.path;
+      row.dataset.index = String(i);
+      row.addClass('ot-h-depth-' + Math.min(h.level - min, 5));
+      row.createDiv('ot-heading-mark');
+      row.createDiv({ cls: 'ot-title', text: cleanHeading(h.heading) });
+    });
+  }
+
+  renderNode(node, parentEl) {
+    const item = parentEl.createDiv('ot-item');
+    const row = item.createDiv('ot-row');
+    row.dataset.id = node.id;
+    row.draggable = true;
+    if (node.isFolder) row.addClass('ot-folder');
+    if (node.id === this.activeId) row.addClass('is-active');
+    if (node.id === this.selectedId) row.addClass('is-selected');
+
+    const showHeadings = this.plugin.showHeadingsFor(node, this.activeId);
+    const hasKids = node.children.length > 0 || showHeadings;
+    const open = hasKids && this.plugin.isExpanded(node);
+
+    const toggle = row.createDiv('ot-toggle');
+    if (hasKids) {
+      setIcon(toggle, 'chevron-right');
+      if (open) toggle.addClass('is-open');
+    }
+
+    const icon = row.createDiv('ot-icon');
+    if (node.isFolder) {
+      setIcon(icon, open ? 'folder-open' : 'folder');
+    } else if (isNote(node.af)) {
+      icon.addClass('ot-bullet');
+      if (hasKids && !open) icon.addClass('has-hidden');
+    } else {
+      setIcon(icon, 'file');
+    }
+
+    row.createDiv({ cls: 'ot-title', text: displayName(node.af) });
+
+    if (node.isFolder || isNote(node.af)) {
+      const add = row.createDiv({
+        cls: 'ot-add clickable-icon',
+        attr: { 'aria-label': node.isFolder ? 'Новая заметка в папке' : 'Новая подзаметка' },
+      });
+      setIcon(add, 'plus');
+    }
+
+    this.visible.push(node);
+    if (open) {
+      const kids = item.createDiv('ot-children');
+      if (showHeadings) this.renderHeadings(node.af, kids);
+      for (const c of node.children) this.renderNode(c, kids);
+    }
+  }
+
+  rowEl(id) {
+    return this.listEl ? this.listEl.querySelector(`.ot-row[data-id="${CSS.escape(id)}"]`) : null;
+  }
+
+  select(id, scroll = false) {
+    this.selectedId = id;
+    this.listEl.querySelectorAll('.ot-row.is-selected').forEach((r) => r.removeClass('is-selected'));
+    const r = this.rowEl(id);
+    if (r) {
+      r.addClass('is-selected');
+      if (scroll) r.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  highlightActive() {
+    if (!this.listEl) return;
+    const f = this.app.workspace.getActiveFile();
+    this.activeId = f ? idOf(f) : null;
+    this.listEl.querySelectorAll('.ot-row.is-active').forEach((r) => r.removeClass('is-active'));
+    const r = this.activeId ? this.rowEl(this.activeId) : null;
+    if (r) r.addClass('is-active');
+  }
+
+  reveal(file) {
+    const tree = this.plugin.buildTree();
+    const n = tree.nodes.get(idOf(file));
+    if (!n) return;
+    // если заметка вне текущего погружения — выходим на верх
+    if (this.zoomId) {
+      let inside = false;
+      for (let p = n; p; p = p.parent) if (p.id === this.zoomId) { inside = true; break; }
+      if (!inside) this.zoomId = null;
+    }
+    for (let p = n.parent; p && p.parent; p = p.parent) this.plugin.fold[p.id] = true;
+    this.plugin.requestSave();
+    this.render();
+    this.select(n.id, true);
+  }
+
+  selectedNode() {
+    return this.selectedId && this.tree ? this.tree.nodes.get(this.selectedId) : null;
+  }
+
+  newNoteFromSelection() {
+    const n = this.selectedNode();
+    if (!n) return this.plugin.createNote(this.base || this.tree.root);
+    if (n.isFolder) return this.plugin.createNote(n);
+    return this.plugin.createNote(n.parent, n);
+  }
+
+  newFolderFromSelection() {
+    const n = this.selectedNode();
+    return this.plugin.createFolder(n || this.base || this.tree.root);
+  }
+
+  /* ---------- события ---------- */
+
+  bindEvents() {
+    const list = this.listEl;
+    const rowOf = (e) => (e.target instanceof Element ? e.target.closest('.ot-row') : null);
+    const nodeOf = (row) => (row && this.tree ? this.tree.nodes.get(row.dataset.id) : null);
+
+    this.registerDomEvent(list, 'click', (e) => {
+      const heading = e.target instanceof Element ? e.target.closest('.ot-heading') : null;
+      if (heading) {
+        const file = this.app.vault.getAbstractFileByPath(heading.dataset.file);
+        if (file instanceof TFile) this.plugin.openHeading(file, Number(heading.dataset.index), Keymap.isModEvent(e));
+        return;
+      }
+      const node = nodeOf(rowOf(e));
+      if (!node) return;
+      this.select(node.id);
+      const t = e.target;
+      if (t.closest('.ot-add')) {
+        e.stopPropagation();
+        this.plugin.createNote(node);
+        return;
+      }
+      if (t.closest('.ot-toggle')) {
+        this.plugin.toggle(node);
+        return;
+      }
+      // клик по маркеру (точке или значку папки) — погрузиться в эту ветку
+      if (t.closest('.ot-icon') && (node.isFolder || isNote(node.af))) {
+        this.zoomTo(node);
+        return;
+      }
+      if (node.isFolder) {
+        this.plugin.toggle(node);
+        return;
+      }
+      this.app.workspace.getLeaf(Keymap.isModEvent(e)).openFile(node.af);
+    });
+
+    this.registerDomEvent(list, 'contextmenu', (e) => {
+      e.preventDefault();
+      const node = nodeOf(rowOf(e));
+      const menu = new Menu();
+      if (node) {
+        this.select(node.id);
+        this.plugin.fillMenu(menu, node, this);
+      } else {
+        menu.addItem((i) => i.setTitle('Новая заметка').setIcon('file-plus')
+          .onClick(() => this.plugin.createNote(this.base || this.tree.root)));
+        menu.addItem((i) => i.setTitle('Новая папка').setIcon('folder-plus')
+          .onClick(() => this.plugin.createFolder(this.base || this.tree.root)));
+        if (this.base && this.base.parent) {
+          menu.addItem((i) => i.setTitle('На уровень выше').setIcon('arrow-up-left').onClick(() => this.zoomOut()));
+        }
+      }
+      menu.showAtMouseEvent(e);
+    });
+
+    // перетаскивание
+    this.registerDomEvent(list, 'dragstart', (e) => {
+      const row = rowOf(e);
+      const node = nodeOf(row);
+      if (!node) return;
+      this.dragId = node.id;
+      row.addClass('is-dragging');
+      e.dataTransfer.effectAllowed = 'copyMove';
+      const text = node.isFolder ? node.af.path : this.app.fileManager.generateMarkdownLink(node.af, '');
+      e.dataTransfer.setData('text/plain', text);
+    });
+
+    this.registerDomEvent(list, 'dragover', (e) => {
+      if (!this.dragId || !this.tree) return;
+      const src = this.tree.nodes.get(this.dragId);
+      if (!src) return;
+      this.clearDropMarks();
+      this.dropTarget = null;
+      const row = rowOf(e);
+      if (!row) {
+        const base = this.base || this.tree.root;
+        if (this.plugin.canMoveInto(src, base)) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          list.addClass('drop-root');
+          this.dropTarget = { id: base.id, pos: 'inside' };
+        }
+        return;
+      }
+      const target = nodeOf(row);
+      const pos = this.dropPosition(e, row, src, target);
+      if (!pos) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      row.addClass(pos === 'inside' ? 'drop-inside' : pos === 'before' ? 'drop-before' : 'drop-after');
+      this.dropTarget = { id: target.id, pos };
+    });
+
+    this.registerDomEvent(list, 'dragleave', (e) => {
+      if (!e.relatedTarget || !list.contains(e.relatedTarget)) this.clearDropMarks();
+    });
+
+    this.registerDomEvent(list, 'drop', async (e) => {
+      if (!this.dragId) return;
+      e.preventDefault();
+      const srcId = this.dragId;
+      const dt = this.dropTarget;
+      this.endDrag();
+      if (dt) await this.plugin.moveItem(srcId, dt.id, dt.pos);
+    });
+
+    this.registerDomEvent(list, 'dragend', () => this.endDrag());
+
+    // клавиатура (когда фокус в дереве)
+    this.registerDomEvent(list, 'keydown', (e) => {
+      const p = this.plugin;
+      const node = this.selectedNode();
+      if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); this.zoomOut(); return; }
+      if (e.altKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (node && (node.isFolder || isNote(node.af))) this.zoomTo(node);
+        return;
+      }
+      if (!node) {
+        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && this.visible.length) {
+          e.preventDefault();
+          this.select(this.visible[0].id, true);
+        }
+        return;
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        if (e.shiftKey) p.outdent(node); else p.indent(node);
+        return;
+      }
+      if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); p.shift(node, -1); return; }
+      if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); p.shift(node, 1); return; }
+
+      const i = this.visible.indexOf(node);
+      switch (e.key) {
+        case 'ArrowDown':
+          e.preventDefault();
+          if (i >= 0 && i < this.visible.length - 1) this.select(this.visible[i + 1].id, true);
+          break;
+        case 'ArrowUp':
+          e.preventDefault();
+          if (i > 0) this.select(this.visible[i - 1].id, true);
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          if (node.children.length && !p.isExpanded(node)) p.setExpanded(node, true);
+          else if (node.children.length) this.select(node.children[0].id, true);
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          if (node.children.length && p.isExpanded(node)) p.setExpanded(node, false);
+          else if (node.parent && node.parent.parent && node.parent !== this.base) this.select(node.parent.id, true);
+          break;
+        case 'Enter':
+          e.preventDefault();
+          if (node.isFolder) p.toggle(node);
+          else this.app.workspace.getLeaf(false).openFile(node.af);
+          break;
+        case 'F2':
+          e.preventDefault();
+          p.rename(node);
+          break;
+      }
+    });
+  }
+
+  dropPosition(e, row, src, target) {
+    if (!target || target === src) return null;
+    const r = row.getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    const canInside = this.plugin.canMoveInto(src, target);
+    const canSibling = !!target.parent && this.plugin.canMoveInto(src, target.parent);
+    if (canInside && y >= 0.25 && y <= 0.75) return 'inside';
+    if (y < 0.5) return canSibling ? 'before' : canInside ? 'inside' : null;
+    // ниже раскрытого узла с детьми — значит «первым ребёнком»
+    if (canInside && target.children.length && this.plugin.isExpanded(target)) return 'first';
+    return canSibling ? 'after' : canInside ? 'inside' : null;
+  }
+
+  clearDropMarks() {
+    if (!this.listEl) return;
+    this.listEl.removeClass('drop-root');
+    this.listEl.querySelectorAll('.drop-before, .drop-after, .drop-inside')
+      .forEach((r) => r.removeClass('drop-before', 'drop-after', 'drop-inside'));
+  }
+
+  endDrag() {
+    this.dragId = null;
+    this.dropTarget = null;
+    this.clearDropMarks();
+    if (this.listEl) this.listEl.querySelectorAll('.is-dragging').forEach((r) => r.removeClass('is-dragging'));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Настройки                                                           */
+/* ------------------------------------------------------------------ */
+
+class OutlineTreeSettingTab extends PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+  display() {
+    const { containerEl } = this;
+    const s = this.plugin.settings;
+    containerEl.empty();
+
+    new Setting(containerEl)
+      .setName('Свойство для связи с родителем')
+      .setDesc('В это свойство подзаметки записывается ссылка на родительскую заметку, например parent: "[[Ведение заметок]]".')
+      .addText((t) => t.setPlaceholder('parent').setValue(s.parentKey).onChange((v) => {
+        s.parentKey = v.trim() || 'parent';
+        this.plugin.saveSettings();
+      }));
+
+    new Setting(containerEl)
+      .setName('Список подзаметок у родителя')
+      .setDesc('Плагин сам ведёт у родительской заметки свойство со ссылками на все её подзаметки в порядке дерева: создаёт, обновляет при перемещении и убирает, когда подзаметок не осталось.')
+      .addToggle((t) => t.setValue(s.syncChildren).onChange((v) => {
+        s.syncChildren = v;
+        this.plugin.saveSettings();
+      }));
+
+    new Setting(containerEl)
+      .setName('Свойство со списком подзаметок')
+      .setDesc('Если поменять имя, старое свойство в заметках останется — его можно удалить вручную.')
+      .addText((t) => t.setPlaceholder('children').setValue(s.childrenKey).onChange((v) => {
+        s.childrenKey = v.trim() || 'children';
+        this.plugin.saveSettings();
+      }));
+
+    new Setting(containerEl)
+      .setName('Заголовки в дереве')
+      .setDesc('Заголовки заметки показываются под ней как засечки; клик переносит к заголовку в основном окне.')
+      .addDropdown((d) => d
+        .addOption('active', 'Только у открытой заметки')
+        .addOption('all', 'У всех заметок')
+        .addOption('none', 'Не показывать')
+        .setValue(s.headings)
+        .onChange((v) => {
+          s.headings = v;
+          this.plugin.headingSigs.clear();
+          this.plugin.saveSettings();
+        }));
+
+    new Setting(containerEl)
+      .setName('Цепочка родителей над заметкой')
+      .setDesc('Над открытой подзаметкой видна строка «Родитель › Подзаметка»; по родителю можно кликнуть.')
+      .addToggle((t) => t.setValue(s.noteBreadcrumbs).onChange((v) => {
+        s.noteBreadcrumbs = v;
+        this.plugin.saveSettings();
+      }));
+
+    new Setting(containerEl)
+      .setName('Держать подзаметки рядом с родителем')
+      .setDesc('При перемещении заметки в другую папку её подзаметки переезжают вместе с ней.')
+      .addToggle((t) => t.setValue(s.keepWithParent).onChange((v) => {
+        s.keepWithParent = v;
+        this.plugin.saveSettings();
+      }));
+
+    new Setting(containerEl)
+      .setName('Добавлять ссылку в родительскую заметку')
+      .setDesc('Когда заметка становится подзаметкой, в конец родителя дописывается строка «- [[Подзаметка]]».')
+      .addToggle((t) => t.setValue(s.addLinkInParent).onChange((v) => {
+        s.addLinkInParent = v;
+        this.plugin.saveSettings();
+      }));
+
+    new Setting(containerEl)
+      .setName('Показывать все файлы')
+      .setDesc('Кроме заметок показывать картинки, PDF и другие вложения.')
+      .addToggle((t) => t.setValue(s.showAllFiles).onChange((v) => {
+        s.showAllFiles = v;
+        this.plugin.saveSettings();
+      }));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Плагин                                                              */
+/* ------------------------------------------------------------------ */
+
+module.exports = class OutlineTreePlugin extends Plugin {
+  async onload() {
+    const data = (await this.loadData()) || {};
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings);
+    this.order = data.order || {};   // id контейнера -> упорядоченный список id детей
+    this.fold = data.fold || {};     // id -> раскрыт ли узел
+    this.opened = !!data.opened;
+    this.parentSig = new Map();      // путь файла -> сырое значение parent (чтобы не перерисовывать на каждый символ)
+    this.headingSigs = new Map();    // путь файла -> отпечаток показанных заголовков
+
+    this.requestSave = debounce(() => this.persist(), 400, true);
+    this.ready = false;              // true после того, как Obsidian проиндексировал хранилище
+    this.requestSync = debounce(() => this.syncChildren(), 800, true);
+    this.refresh = debounce(() => {
+      this.getViews().forEach((v) => v.render());
+      this.updateNoteCrumbs();
+      if (this.ready && this.settings.syncChildren) this.requestSync();
+    }, 120, true);
+
+    this.registerView(VIEW_TYPE, (leaf) => new OutlineTreeView(leaf, this));
+    this.addRibbonIcon('list-tree', 'Дерево заметок', () => this.activateView());
+    this.addSettingTab(new OutlineTreeSettingTab(this.app, this));
+    this.registerCommands();
+
+    this.app.workspace.onLayoutReady(() => {
+      const { vault, metadataCache, workspace } = this.app;
+      this.registerEvent(vault.on('create', () => this.refresh()));
+      this.registerEvent(vault.on('delete', (af) => {
+        this.remapIds(this.idMapper(af, af.path, null));
+        this.refresh();
+      }));
+      this.registerEvent(vault.on('rename', (af, oldPath) => {
+        this.remapIds(this.idMapper(af, oldPath, af.path));
+        if (this.parentSig.has(oldPath)) {
+          this.parentSig.set(af.path, this.parentSig.get(oldPath));
+          this.parentSig.delete(oldPath);
+        }
+        this.refresh();
+      }));
+      this.registerEvent(metadataCache.on('changed', (file) => {
+        const a = this.parentChanged(file);
+        const b = this.headingsChanged(file);
+        if (a || b) this.refresh();
+      }));
+      const onResolved = metadataCache.on('resolved', () => {
+        metadataCache.offref(onResolved);
+        this.ready = true;
+        this.refresh();
+      });
+      this.registerEvent(onResolved);
+      // на случай, если индексация закончилась раньше, чем мы подписались
+      this.registerInterval(window.setTimeout(() => {
+        if (!this.ready && Object.keys(metadataCache.resolvedLinks || {}).length) {
+          this.ready = true;
+          this.refresh();
+        }
+      }, 10000));
+      this.registerEvent(workspace.on('file-open', () => {
+        if (this.settings.headings === 'active') this.refresh();
+        else this.getViews().forEach((v) => v.highlightActive());
+        this.updateNoteCrumbs();
+      }));
+      this.registerEvent(workspace.on('layout-change', () => this.updateNoteCrumbs()));
+      this.updateNoteCrumbs();
+
+      if (!this.opened) {
+        this.opened = true;
+        this.requestSave();
+        this.activateView();
+      }
+    });
+  }
+
+  persist() {
+    return this.saveData({ settings: this.settings, order: this.order, fold: this.fold, opened: this.opened });
+  }
+
+  saveSettings() {
+    this.requestSave();
+    this.parentSig.clear();
+    this.getViews().forEach((v) => v.render());
+    this.updateNoteCrumbs();
+    // синхронизацию после правки настроек откладываем, чтобы не переписывать заметки на каждую набранную букву
+    this.requestSyncAfterSettings();
+  }
+
+  requestSyncAfterSettings() {
+    if (!this.syncAfterSettings) {
+      this.syncAfterSettings = debounce(() => {
+        if (this.ready && this.settings.syncChildren) this.syncChildren();
+      }, 3000, true);
+    }
+    this.syncAfterSettings();
+  }
+
+  getViews() {
+    return this.app.workspace.getLeavesOfType(VIEW_TYPE)
+      .map((l) => l.view)
+      .filter((v) => v instanceof OutlineTreeView);
+  }
+
+  async activateView() {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(VIEW_TYPE)[0];
+    if (!leaf) {
+      leaf = workspace.getLeftLeaf(false);
+      await leaf.setViewState({ type: VIEW_TYPE, active: true });
+    }
+    workspace.revealLeaf(leaf);
+    return leaf;
+  }
+
+  registerCommands() {
+    const onActive = (fn) => (checking) => {
+      const f = this.app.workspace.getActiveFile();
+      if (!f) return false;
+      if (checking) return true;
+      const n = this.buildTree().nodes.get(idOf(f));
+      if (n) fn(n);
+      return true;
+    };
+    this.addCommand({ id: 'open', name: 'Открыть дерево заметок', callback: () => this.activateView() });
+    this.addCommand({
+      id: 'reveal', name: 'Показать текущую заметку в дереве',
+      checkCallback: onActive(async (n) => {
+        const leaf = await this.activateView();
+        if (leaf.view instanceof OutlineTreeView) leaf.view.reveal(n.af);
+      }),
+    });
+    this.addCommand({
+      id: 'zoom-in', name: 'Погрузиться в текущую заметку',
+      checkCallback: onActive(async (n) => {
+        const leaf = await this.activateView();
+        if (leaf.view instanceof OutlineTreeView) leaf.view.zoomTo(n);
+      }),
+    });
+    this.addCommand({
+      id: 'zoom-out', name: 'Дерево: на уровень выше',
+      callback: () => this.getViews().forEach((v) => v.zoomOut()),
+    });
+    this.addCommand({
+      id: 'zoom-home', name: 'Дерево: показать всё хранилище',
+      callback: () => this.getViews().forEach((v) => v.zoomTo(null)),
+    });
+    this.addCommand({ id: 'new-sub-note', name: 'Новая подзаметка для текущей заметки', checkCallback: onActive((n) => this.createNote(n)) });
+    this.addCommand({ id: 'new-sibling-note', name: 'Новая заметка рядом с текущей', checkCallback: onActive((n) => this.createNote(n.parent, n)) });
+    this.addCommand({ id: 'set-parent', name: 'Сделать текущую заметку подзаметкой…', checkCallback: onActive((n) => this.pickParent(n)) });
+    this.addCommand({ id: 'detach', name: 'Вынести текущую заметку на уровень выше', checkCallback: onActive((n) => this.outdent(n)) });
+    this.addCommand({ id: 'indent', name: 'Сдвинуть текущую заметку вправо (под предыдущую)', checkCallback: onActive((n) => this.indent(n)) });
+    this.addCommand({ id: 'move-up', name: 'Переместить текущую заметку вверх', checkCallback: onActive((n) => this.shift(n, -1)) });
+    this.addCommand({ id: 'move-down', name: 'Переместить текущую заметку вниз', checkCallback: onActive((n) => this.shift(n, 1)) });
+  }
+
+  /* ---------- связь с родителем ---------- */
+
+  rawParent(file) {
+    const cache = this.app.metadataCache.getFileCache(file);
+    const fm = cache && cache.frontmatter;
+    let v = fm ? fm[this.settings.parentKey] : undefined;
+    if (Array.isArray(v)) v = v[0];
+    return typeof v === 'string' ? v : '';
+  }
+
+  parentChanged(file) {
+    if (!isNote(file)) return false;
+    const now = this.rawParent(file);
+    const before = this.parentSig.get(file.path);
+    this.parentSig.set(file.path, now);
+    return before === undefined ? now !== '' : before !== now;
+  }
+
+  resolveParent(file) {
+    let s = this.rawParent(file).trim();
+    if (!s) return null;
+    const m = s.match(/^\[\[(.+?)\]\]$/);
+    if (m) s = m[1];
+    s = s.split('|')[0].split('#')[0].trim();
+    if (!s) return null;
+    const dest = this.app.metadataCache.getFirstLinkpathDest(s, file.path);
+    return dest instanceof TFile && dest.extension === 'md' && dest !== file ? dest : null;
+  }
+
+  async setParent(file, parentFile) {
+    const key = this.settings.parentKey;
+    await this.app.fileManager.processFrontMatter(file, (fm) => {
+      if (parentFile) fm[key] = '[[' + this.app.metadataCache.fileToLinktext(parentFile, file.path, true) + ']]';
+      else delete fm[key];
+    });
+    if (parentFile && this.settings.addLinkInParent) await this.appendChildLink(parentFile, file);
+  }
+
+  async appendChildLink(parentFile, child) {
+    const link = '[[' + this.app.metadataCache.fileToLinktext(child, parentFile.path, true) + ']]';
+    await this.app.vault.process(parentFile, (data) => {
+      if (data.includes(link)) return data;
+      const body = data.replace(/\s+$/, '');
+      return (body ? body + '\n' : '') + '- ' + link + '\n';
+    });
+  }
+
+  // Приводит свойство children у каждой заметки к фактическому списку её подзаметок (в порядке дерева).
+  // Чужое свойство с тем же именем не трогаем: удаляем его, только если там одни вики-ссылки.
+  async syncChildren() {
+    const key = this.settings.childrenKey;
+    if (!this.settings.syncChildren || !key || key === this.settings.parentKey) return;
+    if (this.syncing) { this.syncAgain = true; return; }
+    this.syncing = true;
+    try {
+      const tree = this.buildTree();
+      for (const node of tree.nodes.values()) {
+        if (!isNote(node.af)) continue;
+        const file = node.af;
+        const want = node.children
+          .filter((c) => isNote(c.af))
+          .map((c) => '[[' + this.app.metadataCache.fileToLinktext(c.af, file.path, true) + ']]');
+        const cache = this.app.metadataCache.getFileCache(file);
+        const fm = cache && cache.frontmatter;
+        const has = !!fm && Object.prototype.hasOwnProperty.call(fm, key);
+        const cur = has ? fm[key] : undefined;
+        const curList = Array.isArray(cur) ? cur : typeof cur === 'string' && cur ? [cur] : [];
+        const onlyLinks = curList.every((v) => typeof v === 'string' && /^\s*\[\[[^\]]+\]\]\s*$/.test(v));
+
+        if (!want.length) {
+          if (!has || !onlyLinks) continue;
+        } else if (Array.isArray(cur) && cur.length === want.length && cur.every((v, i) => v === want[i])) {
+          continue;
+        } else if (has && !onlyLinks) {
+          continue; // там что-то своё — не затираем
+        }
+        try {
+          await this.app.fileManager.processFrontMatter(file, (f) => {
+            if (want.length) f[key] = want;
+            else delete f[key];
+          });
+        } catch (err) {
+          console.error('[outline-tree] children sync', file.path, err);
+        }
+      }
+    } finally {
+      this.syncing = false;
+      if (this.syncAgain) { this.syncAgain = false; this.requestSync(); }
+    }
+  }
+
+  /* ---------- заголовки-засечки ---------- */
+
+  headingsOf(file) {
+    const cache = this.app.metadataCache.getFileCache(file);
+    return (cache && cache.headings) || [];
+  }
+
+  headingSig(file) {
+    return this.headingsOf(file).map((h) => h.level + ':' + h.heading).join('\n');
+  }
+
+  showHeadingsFor(node, activeId) {
+    if (!node || !isNote(node.af)) return false;
+    const mode = this.settings.headings;
+    if (mode === 'none') return false;
+    if (mode === 'active' && node.id !== activeId) return false;
+    return this.headingsOf(node.af).length > 0;
+  }
+
+  // перерисовываем дерево, только если у показанной заметки поменялся набор заголовков
+  headingsChanged(file) {
+    if (!isNote(file) || this.settings.headings === 'none') return false;
+    if (this.settings.headings === 'active' && this.app.workspace.getActiveFile() !== file) return false;
+    const sig = this.headingSig(file);
+    const before = this.headingSigs.get(file.path);
+    this.headingSigs.set(file.path, sig);
+    return before === undefined ? sig !== '' : before !== sig;
+  }
+
+  async openHeading(file, index, newLeaf) {
+    const h = this.headingsOf(file)[index];
+    if (!h) return;
+    const line = h.position.start.line;
+    const { workspace } = this.app;
+    let leaf = null;
+    if (!newLeaf) {
+      const recent = workspace.getMostRecentLeaf && workspace.getMostRecentLeaf();
+      if (recent && recent.view && recent.view.file === file) leaf = recent;
+      else leaf = workspace.getLeavesOfType('markdown').find((l) => l.view && l.view.file === file) || null;
+    }
+    if (!leaf) leaf = workspace.getLeaf(newLeaf || false);
+    if (!leaf.view || leaf.view.file !== file) await leaf.openFile(file);
+    workspace.setActiveLeaf(leaf, { focus: true });
+    const view = leaf.view;
+    if (view && typeof view.setEphemeralState === 'function') view.setEphemeralState({ line });
+    if (view && view.editor && typeof view.getMode === 'function' && view.getMode() === 'source') {
+      const pos = { line, ch: 0 };
+      view.editor.setCursor(pos);
+      view.editor.scrollIntoView({ from: pos, to: pos }, true);
+    }
+  }
+
+  /* ---------- цепочка родителей над заметкой ---------- */
+
+  ancestorsOf(file) {
+    const chain = [];
+    const seen = new Set([file]);
+    let p = this.resolveParent(file);
+    while (p && !seen.has(p)) {
+      chain.unshift(p);
+      seen.add(p);
+      p = this.resolveParent(p);
+    }
+    return chain;
+  }
+
+  updateNoteCrumbs() {
+    for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+      const view = leaf.view;
+      if (!view || !view.containerEl || !view.contentEl || view.contentEl.parentElement !== view.containerEl) continue;
+      let bar = null;
+      for (const c of Array.from(view.containerEl.children)) if (c.classList.contains('ot-note-crumbs')) bar = c;
+      const file = view.file;
+      const chain = this.settings.noteBreadcrumbs && file ? this.ancestorsOf(file) : [];
+      if (!chain.length) {
+        if (bar) bar.remove();
+        continue;
+      }
+      const sig = chain.map((f) => f.path).join('|') + '>' + file.path;
+      if (bar && bar.dataset.sig === sig) continue;
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'ot-note-crumbs';
+        view.containerEl.insertBefore(bar, view.contentEl);
+      }
+      bar.empty();
+      bar.dataset.sig = sig;
+      const icon = bar.createSpan('ot-note-crumbs-icon');
+      setIcon(icon, 'list-tree');
+      for (const f of chain) {
+        const a = bar.createSpan({ cls: 'ot-note-crumb', text: f.basename });
+        a.addEventListener('click', (e) => {
+          if (Keymap.isModEvent(e)) this.app.workspace.getLeaf(Keymap.isModEvent(e)).openFile(f);
+          else leaf.openFile(f);
+        });
+        bar.createSpan({ cls: 'ot-crumb-sep', text: '›' });
+      }
+      bar.createSpan({ cls: 'ot-note-crumb is-current', text: file.basename });
+    }
+  }
+
+  onunload() {
+    document.querySelectorAll('.ot-note-crumbs').forEach((el) => el.remove());
+  }
+
+  /* ---------- модель дерева ---------- */
+
+  buildTree() {
+    const vault = this.app.vault;
+    const rootFolder = vault.getRoot();
+    const nodes = new Map();
+    const make = (af) => {
+      const n = { id: idOf(af), af, isFolder: af instanceof TFolder, children: [], parent: null };
+      nodes.set(n.id, n);
+      return n;
+    };
+    const root = make(rootFolder);
+    const files = [];
+    for (const af of vault.getAllLoadedFiles()) {
+      if (af === rootFolder) continue;
+      if (af instanceof TFolder) make(af);
+      else if (af instanceof TFile && (this.settings.showAllFiles || af.extension === 'md')) {
+        make(af);
+        files.push(af);
+      }
+    }
+
+    // кто чей родитель
+    const parentOf = new Map();
+    for (const f of files) {
+      if (f.extension !== 'md') continue;
+      this.parentSig.set(f.path, this.rawParent(f));
+      const p = this.resolveParent(f);
+      if (p && nodes.has(idOf(p))) parentOf.set(f, p);
+    }
+    // разрываем циклы (A под B, B под A)
+    for (const f of Array.from(parentOf.keys())) {
+      const seen = new Set([f]);
+      let cur = parentOf.get(f);
+      while (cur) {
+        if (cur === f) { parentOf.delete(f); break; }
+        if (seen.has(cur)) break;
+        seen.add(cur);
+        cur = parentOf.get(cur);
+      }
+    }
+
+    for (const n of nodes.values()) {
+      if (n === root) continue;
+      let pn = null;
+      if (!n.isFolder) {
+        const p = parentOf.get(n.af);
+        if (p) pn = nodes.get(idOf(p));
+      }
+      if (!pn) pn = (n.af.parent && nodes.get(idOf(n.af.parent))) || root;
+      n.parent = pn;
+      pn.children.push(n);
+    }
+    for (const n of nodes.values()) if (n.children.length > 1) this.sortChildren(n);
+    return { root, nodes };
+  }
+
+  sortChildren(n) {
+    const rank = new Map();
+    const order = this.order[n.id];
+    if (order) order.forEach((id, i) => rank.set(id, i));
+    n.children.sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id) : Infinity;
+      const rb = rank.has(b.id) ? rank.get(b.id) : Infinity;
+      if (ra !== rb) return ra < rb ? -1 : 1;
+      if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1;
+      return collator.compare(displayName(a.af), displayName(b.af));
+    });
+  }
+
+  isExpanded(node) {
+    const v = this.fold[node.id];
+    return v === undefined ? !node.isFolder : v; // папки по умолчанию свёрнуты, заметки раскрыты
+  }
+
+  setExpanded(node, value) {
+    this.fold[node.id] = value;
+    this.requestSave();
+    this.refresh();
+  }
+
+  toggle(node) {
+    this.setExpanded(node, !this.isExpanded(node));
+  }
+
+  collapseAll() {
+    for (const n of this.buildTree().nodes.values()) if (n.children.length) this.fold[n.id] = false;
+    this.requestSave();
+    this.refresh();
+  }
+
+  idMapper(af, oldPath, newPath) {
+    const isFolder = af instanceof TFolder;
+    const prefix = isFolder ? 'folder:' : 'file:';
+    const own = prefix + oldPath;
+    return (id) => {
+      if (id === own) return newPath === null ? null : prefix + newPath;
+      if (isFolder) {
+        for (const pre of ['folder:', 'file:']) {
+          const p = pre + oldPath + '/';
+          if (id.startsWith(p)) return newPath === null ? null : pre + newPath + '/' + id.slice(p.length);
+        }
+      }
+      return id;
+    };
+  }
+
+  remapIds(fn) {
+    const order = {};
+    for (const [k, arr] of Object.entries(this.order)) {
+      const nk = fn(k);
+      if (nk) order[nk] = arr.map(fn).filter(Boolean);
+    }
+    this.order = order;
+    const fold = {};
+    for (const [k, v] of Object.entries(this.fold)) {
+      const nk = fn(k);
+      if (nk) fold[nk] = v;
+    }
+    this.fold = fold;
+    for (const v of this.getViews()) {
+      if (v.selectedId) v.selectedId = fn(v.selectedId);
+      if (v.zoomId) v.zoomId = fn(v.zoomId);
+    }
+    this.requestSave();
+  }
+
+  /* ---------- перемещение ---------- */
+
+  canMoveInto(src, container) {
+    if (!src || !container || src === container) return false;
+    for (let c = container; c; c = c.parent) if (c === src) return false;
+    if (container.isFolder) return true;
+    return !src.isFolder && isNote(src.af) && isNote(container.af);
+  }
+
+  // pos: 'before' | 'after' — рядом с target; 'inside' — последним ребёнком; 'first' — первым ребёнком
+  async moveItem(srcId, targetId, pos) {
+    const tree = this.buildTree();
+    const src = tree.nodes.get(srcId);
+    const target = tree.nodes.get(targetId);
+    if (!src || !target) return;
+    const container = pos === 'inside' || pos === 'first' ? target : target.parent;
+    if (!this.canMoveInto(src, container)) {
+      new Notice('Сюда переместить нельзя');
+      return;
+    }
+
+    const siblings = container.children.filter((n) => n !== src).map((n) => n.id);
+    let index = siblings.length;
+    if (pos === 'first') index = 0;
+    else if (pos === 'before' || pos === 'after') {
+      const t = siblings.indexOf(target.id);
+      if (t >= 0) index = t + (pos === 'after' ? 1 : 0);
+    }
+
+    let destFolder = null;
+    let newParent = null;
+    if (container.isFolder) {
+      destFolder = container.af;
+    } else {
+      newParent = container.af;
+      if (this.settings.keepWithParent) destFolder = newParent.parent;
+    }
+
+    try {
+      if (destFolder && src.af.parent !== destFolder) this.assertFree(src.af, destFolder);
+      if (destFolder) await this.moveNodeToFolder(src, destFolder);
+      if (isNote(src.af)) {
+        if (newParent) {
+          if (this.resolveParent(src.af) !== newParent) await this.setParent(src.af, newParent);
+        } else if (this.rawParent(src.af)) {
+          await this.setParent(src.af, null);
+        }
+      }
+    } catch (err) {
+      console.error('[outline-tree]', err);
+      new Notice('Не удалось переместить: ' + err.message);
+      return;
+    }
+
+    const newId = idOf(src.af);
+    for (const k of Object.keys(this.order)) {
+      if (k !== container.id) this.order[k] = this.order[k].filter((id) => id !== newId && id !== srcId);
+    }
+    siblings.splice(index, 0, newId);
+    this.order[container.id] = siblings;
+    if (container.parent) this.fold[container.id] = true;
+    this.requestSave();
+    this.refresh();
+  }
+
+  assertFree(af, folder) {
+    const p = normalizePath(folder.isRoot() ? af.name : folder.path + '/' + af.name);
+    if (this.app.vault.getAbstractFileByPath(p)) {
+      throw new Error(`«${af.name}» уже есть в папке «${folder.isRoot() ? '/' : folder.path}»`);
+    }
+  }
+
+  async moveNodeToFolder(node, folder) {
+    const list = [node];
+    if (!node.isFolder && this.settings.keepWithParent) {
+      const walk = (n) => n.children.forEach((c) => { list.push(c); walk(c); });
+      walk(node);
+    }
+    for (const n of list) {
+      const af = n.af;
+      if (af.parent === folder) continue;
+      const newPath = normalizePath(folder.isRoot() ? af.name : folder.path + '/' + af.name);
+      if (this.app.vault.getAbstractFileByPath(newPath)) {
+        new Notice(`Пропущено: «${af.name}» уже есть в целевой папке`);
+        continue;
+      }
+      await this.app.fileManager.renameFile(af, newPath);
+    }
+  }
+
+  siblingsOf(node) {
+    return node.parent ? node.parent.children : [];
+  }
+
+  async indent(node) {
+    const sib = this.siblingsOf(node);
+    const i = sib.indexOf(node);
+    const prev = i > 0 ? sib[i - 1] : null;
+    if (!prev || !this.canMoveInto(node, prev)) {
+      new Notice('Сдвинуть вправо некуда');
+      return;
+    }
+    await this.moveItem(node.id, prev.id, 'inside');
+  }
+
+  async outdent(node) {
+    const c = node.parent;
+    if (!c || !c.parent) {
+      new Notice('Уже на верхнем уровне');
+      return;
+    }
+    await this.moveItem(node.id, c.id, 'after');
+  }
+
+  async shift(node, dir) {
+    const sib = this.siblingsOf(node);
+    const j = sib.indexOf(node) + dir;
+    if (j < 0 || j >= sib.length) return;
+    await this.moveItem(node.id, sib[j].id, dir < 0 ? 'before' : 'after');
+  }
+
+  pickParent(node) {
+    if (!isNote(node.af)) return;
+    const tree = this.buildTree();
+    const src = tree.nodes.get(node.id);
+    const candidates = this.app.vault.getMarkdownFiles().filter((f) => {
+      const n = tree.nodes.get(idOf(f));
+      return n && n !== src.parent && this.canMoveInto(src, n);
+    });
+    new NoteSuggestModal(this.app, candidates, (p) => this.moveItem(src.id, idOf(p), 'inside')).open();
+  }
+
+  /* ---------- создание, переименование, удаление ---------- */
+
+  uniquePath(folder, base, ext) {
+    const dir = folder.isRoot() ? '' : folder.path + '/';
+    let p = normalizePath(dir + base + ext);
+    let i = 1;
+    while (this.app.vault.getAbstractFileByPath(p)) p = normalizePath(`${dir}${base} ${i++}${ext}`);
+    return p;
+  }
+
+  insertIntoOrder(containerId, id, afterId) {
+    const c = this.buildTree().nodes.get(containerId);
+    const ids = (c ? c.children.map((n) => n.id) : this.order[containerId] || []).filter((x) => x !== id);
+    let i = ids.length;
+    if (afterId) {
+      const a = ids.indexOf(afterId);
+      if (a >= 0) i = a + 1;
+    }
+    ids.splice(i, 0, id);
+    this.order[containerId] = ids;
+  }
+
+  async createNote(container, after = null) {
+    if (!container) return;
+    let folder;
+    let parentFile = null;
+    if (container.isFolder) folder = container.af;
+    else if (isNote(container.af)) { parentFile = container.af; folder = parentFile.parent; }
+    else return;
+
+    const name = await promptText(
+      this.app,
+      parentFile ? `Новая подзаметка для «${parentFile.basename}»` : 'Новая заметка',
+      '', 'Создать',
+    );
+    if (!name) return;
+    const clean = sanitizeName(name);
+    if (!clean) { new Notice('Недопустимое имя'); return; }
+
+    try {
+      const file = await this.app.vault.create(this.uniquePath(folder, clean, '.md'), '');
+      if (parentFile) await this.setParent(file, parentFile);
+      this.insertIntoOrder(container.id, idOf(file), after ? after.id : null);
+      if (container.parent) this.fold[container.id] = true;
+      this.requestSave();
+      this.refresh();
+      await this.app.workspace.getLeaf(false).openFile(file);
+      return file;
+    } catch (err) {
+      console.error('[outline-tree]', err);
+      new Notice('Не удалось создать заметку: ' + err.message);
+    }
+  }
+
+  async createFolder(node) {
+    const tree = this.buildTree();
+    let container = node && node.isFolder ? node : null;
+    if (!container && node) container = tree.nodes.get(idOf(node.af.parent));
+    if (!container) container = tree.root;
+    const name = await promptText(this.app, 'Новая папка', '', 'Создать');
+    if (!name) return;
+    const clean = sanitizeName(name);
+    if (!clean) { new Notice('Недопустимое имя'); return; }
+    try {
+      const path = this.uniquePath(container.af, clean, '');
+      await this.app.vault.createFolder(path);
+      this.insertIntoOrder(container.id, 'folder:' + path, null);
+      if (container.parent) this.fold[container.id] = true;
+      this.requestSave();
+      this.refresh();
+    } catch (err) {
+      console.error('[outline-tree]', err);
+      new Notice('Не удалось создать папку: ' + err.message);
+    }
+  }
+
+  async rename(node) {
+    const af = node.af;
+    const current = displayName(af);
+    const name = await promptText(this.app, 'Переименовать', current, 'Переименовать');
+    if (!name || name === current) return;
+    const clean = sanitizeName(name);
+    if (!clean) { new Notice('Недопустимое имя'); return; }
+    const ext = isNote(af) ? '.md' : '';
+    const dir = af.parent && !af.parent.isRoot() ? af.parent.path + '/' : '';
+    const newPath = normalizePath(dir + clean + ext);
+    if (this.app.vault.getAbstractFileByPath(newPath)) { new Notice('Такое имя уже занято'); return; }
+    try {
+      await this.app.fileManager.renameFile(af, newPath);
+    } catch (err) {
+      new Notice('Не удалось переименовать: ' + err.message);
+    }
+  }
+
+  async remove(node) {
+    const af = node.af;
+    let msg = node.isFolder
+      ? `Удалить папку «${af.name}» со всем содержимым?`
+      : `Удалить «${displayName(af)}»?`;
+    if (!node.isFolder && node.children.length) msg += ' Подзаметки не удалятся — они поднимутся на уровень папки.';
+    if (!(await confirmAction(this.app, msg))) return;
+    if (this.app.fileManager.trashFile) await this.app.fileManager.trashFile(af);
+    else await this.app.vault.trash(af, true);
+  }
+
+  fillMenu(menu, node, view) {
+    const add = (title, icon, cb) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(cb));
+    if (node.isFolder || isNote(node.af)) {
+      add('Погрузиться', 'zoom-in', () => view.zoomTo(node));
+      menu.addSeparator();
+    }
+    if (node.isFolder) {
+      add('Новая заметка', 'file-plus', () => this.createNote(node));
+      add('Новая папка', 'folder-plus', () => this.createFolder(node));
+    } else {
+      if (isNote(node.af)) {
+        add('Новая подзаметка', 'corner-down-right', () => this.createNote(node));
+        add('Новая заметка рядом', 'file-plus', () => this.createNote(node.parent, node));
+        menu.addSeparator();
+        add('Сделать подзаметкой…', 'list-tree', () => this.pickParent(node));
+        if (node.parent && !node.parent.isFolder) add('Вынести на уровень выше', 'arrow-left', () => this.outdent(node));
+      }
+      add('Открыть в новой вкладке', 'file-symlink', () => this.app.workspace.getLeaf('tab').openFile(node.af));
+    }
+    menu.addSeparator();
+    add('Переименовать', 'pencil', () => this.rename(node));
+    menu.addItem((i) => i.setTitle('Удалить').setIcon('trash-2').setWarning(true).onClick(() => this.remove(node)));
+    this.app.workspace.trigger('file-menu', menu, node.af, 'outline-tree', view.leaf);
+  }
+};

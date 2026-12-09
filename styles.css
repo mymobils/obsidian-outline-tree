@@ -1,0 +1,341 @@
+.ot-view.view-content {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ot-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 4px 8px 48px;
+  outline: none;
+}
+
+.ot-list.drop-root {
+  background-color: var(--background-modifier-hover);
+}
+
+.ot-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 4px 2px 2px;
+  border-radius: var(--radius-s);
+  font-size: var(--nav-item-size);
+  line-height: var(--line-height-tight);
+  color: var(--nav-item-color);
+  cursor: var(--cursor);
+  user-select: none;
+}
+
+.ot-row:hover {
+  background-color: var(--nav-item-background-hover);
+  color: var(--nav-item-color-hover);
+}
+
+.ot-row.is-active {
+  background-color: var(--nav-item-background-active);
+  color: var(--nav-item-color-active);
+}
+
+.ot-list:focus-within .ot-row.is-selected {
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.ot-row.is-dragging {
+  opacity: 0.4;
+}
+
+.ot-toggle,
+.ot-icon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--icon-color);
+}
+
+.ot-toggle {
+  opacity: 0.6;
+}
+
+.ot-toggle svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 120ms ease;
+}
+
+.ot-toggle.is-open svg {
+  transform: rotate(90deg);
+}
+
+.ot-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* маркер-точка для заметок, как в аутлайнере */
+.ot-bullet::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+}
+
+/* у свёрнутой заметки с подзаметками маркер с «ореолом» */
+.ot-bullet.has-hidden::before {
+  background-color: var(--text-normal);
+  box-shadow: 0 0 0 4px var(--background-modifier-border);
+}
+
+.ot-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ot-folder .ot-title {
+  font-weight: var(--font-semibold);
+}
+
+.ot-add.clickable-icon {
+  flex: 0 0 auto;
+  padding: 2px;
+  opacity: 0;
+}
+
+.ot-add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ot-row:hover .ot-add {
+  opacity: 1;
+}
+
+/* вложенность с направляющими линиями */
+.ot-children {
+  margin-left: 17px;
+  padding-left: 6px;
+  border-left: 1px solid var(--indentation-guide-color, var(--background-modifier-border));
+}
+
+/* индикаторы перетаскивания */
+.ot-row.drop-before::after,
+.ot-row.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--interactive-accent);
+  pointer-events: none;
+}
+
+.ot-row.drop-before::after {
+  top: -1px;
+}
+
+.ot-row.drop-after::after {
+  bottom: -1px;
+}
+
+.ot-row.drop-inside {
+  background-color: var(--background-modifier-hover);
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+.ot-empty {
+  padding: 12px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.ot-prompt-input {
+  width: 100%;
+}
+
+/* ---------- погружение (zoom) ---------- */
+.ot-zoom {
+  flex: 0 0 auto;
+  padding: 6px 12px 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ot-zoom.is-hidden {
+  display: none;
+}
+
+.ot-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ot-crumb {
+  display: inline-flex;
+  align-items: center;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 4px;
+  border-radius: var(--radius-s);
+  cursor: var(--cursor);
+}
+
+.ot-crumb svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ot-crumb:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ot-crumb-sep {
+  color: var(--text-faint);
+}
+
+.ot-zoom-title-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.ot-zoom-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--text-normal);
+  cursor: var(--cursor);
+  overflow-wrap: anywhere;
+}
+
+.ot-zoom-title:hover {
+  color: var(--text-accent);
+}
+
+.ot-zoom-title.is-active {
+  color: var(--text-accent);
+}
+
+/* ---------- заголовки-засечки ---------- */
+.ot-headings {
+  margin: 1px 0 3px;
+}
+
+.ot-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding-right: 4px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  cursor: var(--cursor);
+}
+
+.ot-heading:hover {
+  background-color: var(--nav-item-background-hover);
+  color: var(--text-normal);
+}
+
+/* вложенность заголовков по уровням */
+.ot-h-depth-1 { padding-left: 14px; }
+.ot-h-depth-2 { padding-left: 28px; }
+.ot-h-depth-3 { padding-left: 42px; }
+.ot-h-depth-4 { padding-left: 56px; }
+.ot-h-depth-5 { padding-left: 70px; }
+
+/* засечка стоит в колонке маркеров, чтобы совпадать с точками подзаметок */
+.ot-heading-mark {
+  flex: 0 0 16px;
+  height: 16px;
+  margin-left: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ot-heading-mark::before {
+  content: "";
+  width: 9px;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--text-faint);
+}
+
+.ot-heading:hover .ot-heading-mark::before {
+  background-color: var(--text-accent);
+}
+
+/* маркер — кнопка погружения */
+.ot-icon {
+  cursor: var(--cursor);
+}
+
+.ot-bullet:hover::before {
+  background-color: var(--text-accent);
+  box-shadow: 0 0 0 4px var(--background-modifier-hover);
+}
+
+/* ---------- цепочка родителей над заметкой ---------- */
+.ot-note-crumbs {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px var(--size-4-4, 16px);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ot-note-crumbs-icon {
+  display: inline-flex;
+  margin-right: 4px;
+  color: var(--text-faint);
+}
+
+.ot-note-crumbs-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ot-note-crumb {
+  padding: 1px 4px;
+  border-radius: var(--radius-s);
+  cursor: var(--cursor);
+}
+
+.ot-note-crumb:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ot-note-crumb.is-current {
+  color: var(--text-normal);
+  cursor: default;
+}
+
+.ot-note-crumb.is-current:hover {
+  background-color: transparent;
+}
