@@ -797,3 +797,33 @@ body.ot-desc-italic .ot-desc {
   border-radius: 50%;
   background-color: var(--background-modifier-border);
 }
+
+/* ---------- закреплённые заметки ---------- */
+.ot-pin.clickable-icon {
+  flex: 0 0 auto;
+  padding: 2px;
+  opacity: 0;
+}
+
+.ot-pin svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ot-row:hover .ot-pin {
+  opacity: 0.6;
+}
+
+.ot-row:hover .ot-pin:hover {
+  opacity: 1;
+}
+
+/* закреплённая булавка видна всегда и окрашена в акцентный цвет */
+.ot-row .ot-pin.clickable-icon.is-pinned {
+  opacity: 1;
+  color: var(--text-accent);
+}
+
+body.ot-always-show-add .ot-pin.clickable-icon {
+  opacity: 0.6;
+}

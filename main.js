@@ -131,6 +131,9 @@ const STRINGS = {
 
     slotGone: 'This branch no longer exists',
     cmdJump: 'Go to: {name}',
+    pin: 'Pin',
+    unpin: 'Unpin',
+    cmdTogglePin: 'Pin or unpin current note',
     cmdAssignHotkey: 'Assign a hotkey to current note…',
     hotkeyAssign: 'Assign hotkey…',
     hotkeyChange: 'Change hotkey ({key})…',
@@ -238,6 +241,9 @@ const STRINGS = {
 
     slotGone: 'Эта ветка больше не существует',
     cmdJump: 'Перейти: {name}',
+    pin: 'Закрепить',
+    unpin: 'Открепить',
+    cmdTogglePin: 'Закрепить или открепить текущую заметку',
     cmdAssignHotkey: 'Назначить горячую клавишу текущей заметке…',
     hotkeyAssign: 'Назначить горячую клавишу…',
     hotkeyChange: 'Изменить горячую клавишу ({key})…',
@@ -611,6 +617,15 @@ class OutlineTreeView extends ItemView {
     }
 
     if (node.isFolder || isNote(node.af)) {
+      if (isNote(node.af)) {
+        const pinned = this.plugin.isPinned(node.id);
+        const pin = row.createDiv({
+          cls: 'ot-pin clickable-icon' + (pinned ? ' is-pinned' : ''),
+          attr: { 'aria-label': pinned ? t('unpin') : t('pin') },
+        });
+        setIcon(pin, 'pin');
+        if (pinned) row.addClass('is-pinned');
+      }
       const add = row.createDiv({
         cls: 'ot-add clickable-icon',
         attr: { 'aria-label': node.isFolder ? t('newNoteInFolder') : t('newSubNote') },
@@ -707,6 +722,11 @@ class OutlineTreeView extends ItemView {
       if (!node) return;
       this.select(node.id);
       const t = e.target;
+      if (t.closest('.ot-pin')) {
+        e.stopPropagation();
+        this.plugin.togglePin(node);
+        return;
+      }
       if (t.closest('.ot-add')) {
         e.stopPropagation();
         this.plugin.createNote(node);
@@ -1060,6 +1080,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
     }
     this.order = data.order || {};   // id контейнера -> упорядоченный список id детей
     this.fold = data.fold || {};     // id -> раскрыт ли узел
+    this.pinned = new Set(Array.isArray(data.pinned) ? data.pinned : []); // закреплённые заметки — вверху своей папки
     this.opened = !!data.opened;
     // ветки с горячими клавишами: { cmd: id команды, id: узел дерева }
     this.jumps = Array.isArray(data.jumps) ? data.jumps.filter((j) => j && j.cmd && j.id) : [];
@@ -1140,7 +1161,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
   }
 
   persist() {
-    return this.saveData({ settings: this.settings, order: this.order, fold: this.fold, opened: this.opened, jumps: this.jumps });
+    return this.saveData({ settings: this.settings, order: this.order, fold: this.fold, opened: this.opened, jumps: this.jumps, pinned: Array.from(this.pinned) });
   }
 
   saveSettings() {
@@ -1189,6 +1210,10 @@ module.exports = class OutlineTreePlugin extends Plugin {
     };
     this.addCommand({ id: 'open', name: t('cmdOpen'), callback: () => this.activateView() });
     for (const j of this.jumps) this.registerJumpCommand(j);
+    this.addCommand({
+      id: 'toggle-pin', name: t('cmdTogglePin'),
+      checkCallback: onActive((n) => this.togglePin(n)),
+    });
     this.addCommand({
       id: 'assign-hotkey', name: t('cmdAssignHotkey'),
       checkCallback: onActive((n) => this.assignHotkey(n)),
@@ -1320,6 +1345,18 @@ module.exports = class OutlineTreePlugin extends Plugin {
   slotLabel(id) {
     const af = this.app.vault.getAbstractFileByPath(id.replace(/^(folder|file):/, ''));
     return af ? displayName(af) : id.replace(/^(folder|file):/, '');
+  }
+
+  isPinned(id) {
+    return this.pinned.has(id);
+  }
+
+  togglePin(node) {
+    if (!node || !isNote(node.af)) return;
+    if (this.pinned.has(node.id)) this.pinned.delete(node.id);
+    else this.pinned.add(node.id);
+    this.requestSave();
+    this.refresh();
   }
 
   jumpFor(id) {
@@ -1758,6 +1795,8 @@ module.exports = class OutlineTreePlugin extends Plugin {
     n.children.sort((a, b) => {
       const ra = rank.has(a.id) ? rank.get(a.id) : Infinity;
       const rb = rank.has(b.id) ? rank.get(b.id) : Infinity;
+      const pa = this.pinned.has(a.id), pb = this.pinned.has(b.id);
+      if (pa !== pb) return pa ? -1 : 1;
       if (ra !== rb) return ra < rb ? -1 : 1;
       if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1;
       return collator.compare(displayName(a.af), displayName(b.af));
@@ -1817,6 +1856,11 @@ module.exports = class OutlineTreePlugin extends Plugin {
     for (const v of this.getViews()) {
       if (v.selectedId) v.selectedId = fn(v.selectedId);
       if (v.zoomId) v.zoomId = fn(v.zoomId);
+    }
+    if (this.pinned && this.pinned.size) {
+      const next = new Set();
+      for (const id of this.pinned) { const nid = fn(id); if (nid) next.add(nid); }
+      this.pinned = next;
     }
     if (this.jumps) {
       const kept = [];
@@ -2088,6 +2132,10 @@ module.exports = class OutlineTreePlugin extends Plugin {
         menu.addSeparator();
         add(t('makeSubOf'), 'list-tree', () => this.pickParent(node));
         if (node.parent && !node.parent.isFolder) add(t('moveUpLevel'), 'arrow-left', () => this.outdent(node));
+      }
+      if (isNote(node.af)) {
+        const pinned = this.isPinned(node.id);
+        add(pinned ? t('unpin') : t('pin'), pinned ? 'pin-off' : 'pin', () => this.togglePin(node));
       }
       add(t('openNewTab'), 'file-symlink', () => this.app.workspace.getLeaf('tab').openFile(node.af));
     }
