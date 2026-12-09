@@ -753,3 +753,27 @@ body.ot-desc-italic .ot-desc {
   font-size: var(--ot-crumbs-size, var(--font-ui-smaller));
   color: var(--ot-crumbs-color, var(--text-muted));
 }
+
+/* ---------- горячая клавиша ветки ---------- */
+.ot-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ot-hotkey {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ot-hotkey.is-empty {
+  display: none;
+}

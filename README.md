@@ -39,7 +39,7 @@ These are ordinary Obsidian links. They show up in backlinks and the graph, and 
 - **Parent chain above the note.** An open sub-note shows a “Parent › Sub-note” line above its text; click a parent to open it.
 - **Heading ticks.** The open note's headings appear under it in the tree as small ticks. Click one to jump to that heading.
 - **Subtitles.** Optionally show a description (from the `description` property), the beginning of the text, and tags under each note, separately or together.
-- **Quick branches.** Right-click a folder or note → “Make quick branch…”, then set a hotkey for “Quick branch N” in Settings → Hotkeys. The hotkey zooms the tree straight into that branch. Up to nine branches.
+- **Hotkeys for branches.** Right-click a folder or note → “Assign hotkey…”. The Hotkeys settings open on its “Go to: …” command; press a key combination, and from then on it zooms the tree straight into that branch (a note also opens). The hotkey is shown next to the item in the tree. Any number of branches.
 - **Folders as branches.** Folders can be shown with a bullet, like notes.
 - **Styling.** With the Style Settings plugin installed, an Outline Tree section lets you change sizes, colors, indents, guide lines, tags and headings.
 - **Keyboard.** Click an empty part of the panel and pick a row with `↑/↓`, then:
@@ -94,7 +94,7 @@ MIT
 - показывать цепочку родителей над открытой подзаметкой;
 - показывать заголовки открытой заметки в дереве как засечки, с переходом по клику;
 - показывать под названием описание, начало текста и теги;
-- назначать до девяти быстрых веток на горячие клавиши;
+- назначать горячие клавиши папкам и заметкам: правой кнопкой → «Назначить горячую клавишу…», по сочетанию дерево сразу погружается в эту ветку, а сочетание видно рядом с названием;
 - управлять с клавиатуры: `Tab` / `Shift+Tab`, `Alt+↑/↓`, `Alt+→/←`, `Enter`, `F2`;
 - настраивать оформление через плагин Style Settings.
 

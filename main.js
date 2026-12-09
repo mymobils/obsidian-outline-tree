@@ -2,7 +2,7 @@
 
 const {
   Plugin, ItemView, TFile, TFolder, Menu, Modal, Notice, Setting, PluginSettingTab,
-  FuzzySuggestModal, Keymap, setIcon, normalizePath, debounce, getAllTags, getLanguage, moment,
+  FuzzySuggestModal, Keymap, setIcon, normalizePath, debounce, getAllTags, getLanguage, moment, Platform,
 } = require('obsidian');
 
 const VIEW_TYPE = 'outline-tree-view';
@@ -72,9 +72,6 @@ const STRINGS = {
     newSubNote: 'New sub-note',
     upLevelKey: 'Up one level (Alt+←)',
     upLevel: 'Up one level',
-    slotPlaceholder: 'Quick branch number for “{name}”',
-    slotReplace: 'replace',
-    slotFree: 'free',
 
     setLang: 'Language',
     setLangDesc: 'Interface language. Command names change after Obsidian restarts.',
@@ -111,8 +108,8 @@ const STRINGS = {
     setPreviewLenDesc: 'How many characters of text to show (at most two lines are visible).',
     setFolderBranches: 'Folders as branches',
     setFolderBranchesDesc: 'Show folders like notes: with a bullet instead of a folder icon.',
-    hSlots: 'Quick branches',
-    slotsDesc: 'Right-click a folder or note in the tree → “Make quick branch…”. Then in Settings → Hotkeys find “Quick branch N” and set a hotkey: it zooms the tree straight into that branch.',
+    hSlots: 'Hotkeys for branches',
+    slotsDesc: 'Right-click a folder or note in the tree → “Assign hotkey…”. The settings window opens on its command: set a key combination, and it will zoom the tree straight into that branch (a note also opens). There is no limit on the number of branches.',
     folder: 'Folder',
     note: 'Note',
     remove: 'Remove',
@@ -120,8 +117,6 @@ const STRINGS = {
     setShowAllDesc: 'Besides notes, show images, PDFs and other attachments.',
 
     cmdOpen: 'Open outline tree',
-    cmdSlot: 'Quick branch {n}',
-    cmdAssignSlot: 'Make current note a quick branch…',
     cmdReveal: 'Reveal current note in tree',
     cmdZoomIn: 'Zoom into current note',
     cmdZoomOut: 'Tree: up one level',
@@ -134,9 +129,15 @@ const STRINGS = {
     cmdMoveUp: 'Move current note up',
     cmdMoveDown: 'Move current note down',
 
-    slotAssigned: '“{name}” is now quick branch {n}. Set a hotkey in Settings → Hotkeys → “Quick branch {n}”.',
-    slotEmpty: 'Quick branch {n} isn’t assigned. Right-click a folder or note in the tree → “Make quick branch…”.',
     slotGone: 'This branch no longer exists',
+    cmdJump: 'Go to: {name}',
+    cmdAssignHotkey: 'Assign a hotkey to current note…',
+    hotkeyAssign: 'Assign hotkey…',
+    hotkeyChange: 'Change hotkey ({key})…',
+    hotkeyRemove: 'Remove hotkey',
+    hotkeyHint: 'Click ⊕ next to “{name}” and press the key combination.',
+    hotkeyManual: 'Open Settings → Hotkeys, find “{name}” and set a key combination.',
+    hotkeyNone: 'no hotkey yet',
     cantMoveHere: 'Can’t move here',
     moveFailed: 'Couldn’t move: {err}',
     existsIn: '“{name}” already exists in folder “{folder}”',
@@ -155,8 +156,6 @@ const STRINGS = {
     delNote: 'Delete “{name}”?',
     delKeepsSubs: 'Sub-notes won’t be deleted; they move up to the folder level.',
     zoomIn: 'Zoom in',
-    slotRemove: 'Remove from quick branches ({n})',
-    slotMake: 'Make quick branch…',
     newNoteNext: 'New note next to it',
     makeSubOf: 'Make sub-note of…',
     moveUpLevel: 'Move up one level',
@@ -180,9 +179,6 @@ const STRINGS = {
     newSubNote: 'Новая подзаметка',
     upLevelKey: 'На уровень выше (Alt+←)',
     upLevel: 'На уровень выше',
-    slotPlaceholder: 'Номер быстрой ветки для «{name}»',
-    slotReplace: 'заменить',
-    slotFree: 'свободно',
 
     setLang: 'Язык',
     setLangDesc: 'Язык интерфейса. Названия команд поменяются после перезапуска Obsidian.',
@@ -219,8 +215,8 @@ const STRINGS = {
     setPreviewLenDesc: 'Сколько символов текста показывать (видно не больше двух строк).',
     setFolderBranches: 'Папки как ветки',
     setFolderBranchesDesc: 'Показывать папки так же, как заметки: точкой-маркером вместо значка папки.',
-    hSlots: 'Быстрые ветки',
-    slotsDesc: 'Назначьте папку или заметку правой кнопкой в дереве → «Сделать быстрой веткой…». Затем в «Настройки → Горячие клавиши» найдите «Быстрая ветка N» и задайте сочетание: по нему дерево сразу погрузится в эту ветку.',
+    hSlots: 'Горячие клавиши для веток',
+    slotsDesc: 'Правой кнопкой на папке или заметке в дереве → «Назначить горячую клавишу…». Откроется окно горячих клавиш на нужной команде: задайте сочетание, и по нему дерево сразу погрузится в эту ветку (заметка ещё и откроется). Веток с клавишами может быть сколько угодно.',
     folder: 'Папка',
     note: 'Заметка',
     remove: 'Убрать',
@@ -228,8 +224,6 @@ const STRINGS = {
     setShowAllDesc: 'Кроме заметок показывать картинки, PDF и другие вложения.',
 
     cmdOpen: 'Открыть дерево заметок',
-    cmdSlot: 'Быстрая ветка {n}',
-    cmdAssignSlot: 'Назначить текущую заметку быстрой веткой…',
     cmdReveal: 'Показать текущую заметку в дереве',
     cmdZoomIn: 'Погрузиться в текущую заметку',
     cmdZoomOut: 'Дерево: на уровень выше',
@@ -242,9 +236,15 @@ const STRINGS = {
     cmdMoveUp: 'Переместить текущую заметку вверх',
     cmdMoveDown: 'Переместить текущую заметку вниз',
 
-    slotAssigned: '«{name}» — быстрая ветка {n}. Горячую клавишу назначьте в «Настройки → Горячие клавиши» → «Быстрая ветка {n}».',
-    slotEmpty: 'Быстрая ветка {n} не назначена. Нажмите правой кнопкой на папку или заметку в дереве → «Сделать быстрой веткой…».',
     slotGone: 'Эта ветка больше не существует',
+    cmdJump: 'Перейти: {name}',
+    cmdAssignHotkey: 'Назначить горячую клавишу текущей заметке…',
+    hotkeyAssign: 'Назначить горячую клавишу…',
+    hotkeyChange: 'Изменить горячую клавишу ({key})…',
+    hotkeyRemove: 'Убрать горячую клавишу',
+    hotkeyHint: 'Кликните ⊕ рядом с «{name}» и нажмите нужное сочетание клавиш.',
+    hotkeyManual: 'Откройте «Настройки → Горячие клавиши», найдите «{name}» и задайте сочетание.',
+    hotkeyNone: 'клавиша ещё не задана',
     cantMoveHere: 'Сюда переместить нельзя',
     moveFailed: 'Не удалось переместить: {err}',
     existsIn: '«{name}» уже есть в папке «{folder}»',
@@ -263,8 +263,6 @@ const STRINGS = {
     delNote: 'Удалить «{name}»?',
     delKeepsSubs: 'Подзаметки не удалятся — они поднимутся на уровень папки.',
     zoomIn: 'Погрузиться',
-    slotRemove: 'Убрать из быстрых веток ({n})',
-    slotMake: 'Сделать быстрой веткой…',
     newNoteNext: 'Новая заметка рядом',
     makeSubOf: 'Сделать подзаметкой…',
     moveUpLevel: 'Вынести на уровень выше',
@@ -285,6 +283,20 @@ function resolveLanguage(choice) {
     lang = '';
   }
   return String(lang || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+}
+
+// {modifiers: ['Mod', 'Shift'], key: '1'} -> «⌘⇧1» на Mac, «Ctrl+Shift+1» на остальных
+function formatHotkey(hk) {
+  if (!hk) return '';
+  const mac = Platform && Platform.isMacOS;
+  const names = mac
+    ? { Mod: '⌘', Meta: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧' }
+    : { Mod: 'Ctrl', Meta: 'Win', Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift' };
+  const arrows = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+  const mods = (hk.modifiers || []).map((m) => names[m] || m);
+  let key = arrows[hk.key] || hk.key || '';
+  if (key.length === 1) key = key.toUpperCase();
+  return mac ? mods.join('') + key : mods.concat(key).join('+');
 }
 
 function t(key, vars) {
@@ -436,6 +448,8 @@ class OutlineTreeView extends ItemView {
     this.zoomEl = el.createDiv('ot-zoom');
     this.listEl = el.createDiv({ cls: 'ot-list', attr: { tabindex: '0' } });
     this.bindEvents();
+    // сочетания могли поменять в настройках — обновляем значки, когда мышь возвращается в дерево
+    this.registerDomEvent(this.listEl, 'mouseenter', () => this.updateHotkeyBadges());
     this.render();
   }
 
@@ -566,7 +580,15 @@ class OutlineTreeView extends ItemView {
     }
 
     const text = row.createDiv('ot-text');
-    text.createDiv({ cls: 'ot-title', text: displayName(node.af) });
+    const titleLine = text.createDiv('ot-title-line');
+    titleLine.createDiv({ cls: 'ot-title', text: displayName(node.af) });
+    const jump = this.plugin.jumpFor(node.id);
+    if (jump) {
+      const badge = titleLine.createSpan({ cls: 'ot-hotkey' });
+      badge.dataset.cmd = jump.cmd;
+      badge.setText(this.plugin.hotkeyText(jump.cmd));
+      badge.toggleClass('is-empty', !badge.textContent);
+    }
     if (isNote(node.af) && this.plugin.hasSubtitle()) {
       const sub = text.createDiv('ot-sub');
       sub.dataset.path = node.af.path;
@@ -587,6 +609,14 @@ class OutlineTreeView extends ItemView {
       if (showHeadings) this.renderHeadings(node.af, kids);
       for (const c of node.children) this.renderNode(c, kids);
     }
+  }
+
+  updateHotkeyBadges() {
+    if (!this.listEl) return;
+    this.listEl.querySelectorAll('.ot-hotkey').forEach((b) => {
+      b.setText(this.plugin.hotkeyText(b.dataset.cmd));
+      b.toggleClass('is-empty', !b.textContent);
+    });
   }
 
   rowEl(id) {
@@ -845,23 +875,6 @@ class OutlineTreeView extends ItemView {
 /* Настройки                                                           */
 /* ------------------------------------------------------------------ */
 
-const SLOT_COUNT = 9;
-
-class SlotSuggestModal extends FuzzySuggestModal {
-  constructor(app, plugin, node) {
-    super(app);
-    this.plugin = plugin;
-    this.node = node;
-    this.setPlaceholder(t('slotPlaceholder', { name: displayName(node.af) }));
-  }
-  getItems() { return Array.from({ length: SLOT_COUNT }, (_, i) => i); }
-  getItemText(i) {
-    const id = this.plugin.slots[i];
-    return `${i + 1} — ${id ? this.plugin.slotLabel(id) + ' (' + t('slotReplace') + ')' : t('slotFree')}`;
-  }
-  onChooseItem(i) { this.plugin.setSlot(i, this.node.id); }
-}
-
 class OutlineTreeSettingTab extends PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
@@ -994,13 +1007,14 @@ class OutlineTreeSettingTab extends PluginSettingTab {
 
     new Setting(containerEl).setName(t('hSlots')).setHeading();
     new Setting(containerEl).setDesc(t('slotsDesc'));
-    this.plugin.slots.forEach((id, i) => {
-      if (!id) return;
+    for (const j of this.plugin.jumps) {
+      const key = this.plugin.hotkeyText(j.cmd);
       new Setting(containerEl)
-        .setName(`${i + 1}. ${this.plugin.slotLabel(id)}`)
-        .setDesc(id.startsWith('folder:') ? t('folder') : t('note'))
-        .addExtraButton((b) => b.setIcon('x').setTooltip(t('remove')).onClick(() => this.plugin.setSlot(i, null)));
-    });
+        .setName(this.plugin.slotLabel(j.id))
+        .setDesc((j.id.startsWith('folder:') ? t('folder') : t('note')) + ' · ' + (key || t('hotkeyNone')))
+        .addExtraButton((b) => b.setIcon('keyboard').setTooltip(t('hotkeyAssign')).onClick(() => this.plugin.openHotkeySettings(j)))
+        .addExtraButton((b) => b.setIcon('x').setTooltip(t('hotkeyRemove')).onClick(() => this.plugin.removeJump(j.id)));
+    }
 
     new Setting(containerEl)
       .setName(t('setShowAll'))
@@ -1032,7 +1046,12 @@ module.exports = class OutlineTreePlugin extends Plugin {
     this.order = data.order || {};   // id контейнера -> упорядоченный список id детей
     this.fold = data.fold || {};     // id -> раскрыт ли узел
     this.opened = !!data.opened;
-    this.slots = Array.from({ length: SLOT_COUNT }, (_, i) => (data.slots && data.slots[i]) || null);
+    // ветки с горячими клавишами: { cmd: id команды, id: узел дерева }
+    this.jumps = Array.isArray(data.jumps) ? data.jumps.filter((j) => j && j.cmd && j.id) : [];
+    if (!Array.isArray(data.jumps) && Array.isArray(data.slots)) {
+      // версия 1.1: девять пронумерованных «быстрых веток» — сохраняем их команды, чтобы клавиши не слетели
+      data.slots.forEach((id, i) => { if (id) this.jumps.push({ cmd: `slot-${i + 1}`, id }); });
+    }
     this.parentSig = new Map();      // путь файла -> сырое значение parent (чтобы не перерисовывать на каждый символ)
     this.headingSigs = new Map();    // путь файла -> отпечаток показанных заголовков
 
@@ -1102,7 +1121,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
   }
 
   persist() {
-    return this.saveData({ settings: this.settings, order: this.order, fold: this.fold, opened: this.opened, slots: this.slots });
+    return this.saveData({ settings: this.settings, order: this.order, fold: this.fold, opened: this.opened, jumps: this.jumps });
   }
 
   saveSettings() {
@@ -1150,12 +1169,10 @@ module.exports = class OutlineTreePlugin extends Plugin {
       return true;
     };
     this.addCommand({ id: 'open', name: t('cmdOpen'), callback: () => this.activateView() });
-    for (let i = 0; i < SLOT_COUNT; i++) {
-      this.addCommand({ id: `slot-${i + 1}`, name: t('cmdSlot', { n: i + 1 }), callback: () => this.openSlot(i) });
-    }
+    for (const j of this.jumps) this.registerJumpCommand(j);
     this.addCommand({
-      id: 'assign-slot', name: t('cmdAssignSlot'),
-      checkCallback: onActive((n) => new SlotSuggestModal(this.app, this, n).open()),
+      id: 'assign-hotkey', name: t('cmdAssignHotkey'),
+      checkCallback: onActive((n) => this.assignHotkey(n)),
     });
     this.addCommand({
       id: 'reveal', name: t('cmdReveal'),
@@ -1286,25 +1303,90 @@ module.exports = class OutlineTreePlugin extends Plugin {
     return af ? displayName(af) : id.replace(/^(folder|file):/, '');
   }
 
-  setSlot(i, id) {
-    if (id) this.slots = this.slots.map((x) => (x === id ? null : x));
-    this.slots[i] = id;
+  jumpFor(id) {
+    return this.jumps.find((j) => j.id === id) || null;
+  }
+
+  jumpName(j) {
+    return t('cmdJump', { name: this.slotLabel(j.id) });
+  }
+
+  // команда «Перейти: …» для ветки; повторный вызов обновляет название (после переименования)
+  registerJumpCommand(j) {
+    this.addCommand({ id: j.cmd, name: this.jumpName(j), callback: () => this.goJump(j.cmd) });
+  }
+
+  unregisterJumpCommand(j) {
+    if (typeof this.removeCommand === 'function') this.removeCommand(j.cmd);
+    else if (this.app.commands && typeof this.app.commands.removeCommand === 'function') {
+      this.app.commands.removeCommand(this.manifest.id + ':' + j.cmd);
+    }
+  }
+
+  // текущее сочетание клавиш команды, если оно задано
+  hotkeyText(cmd) {
+    const hm = this.app.hotkeyManager;
+    if (!hm) return '';
+    const full = this.manifest.id + ':' + cmd;
+    let keys = typeof hm.getHotkeys === 'function' ? hm.getHotkeys(full) : null;
+    if (!keys || !keys.length) keys = typeof hm.getDefaultHotkeys === 'function' ? hm.getDefaultHotkeys(full) : null;
+    return keys && keys.length ? formatHotkey(keys[0]) : '';
+  }
+
+  assignHotkey(node) {
+    if (!node || !(node.isFolder || isNote(node.af))) return;
+    let j = this.jumpFor(node.id);
+    if (!j) {
+      j = { cmd: 'jump-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), id: node.id };
+      this.jumps.push(j);
+      this.registerJumpCommand(j);
+      this.requestSave();
+      this.refresh();
+      this.redrawSettings();
+    }
+    this.openHotkeySettings(j);
+  }
+
+  removeJump(id) {
+    const j = this.jumpFor(id);
+    if (!j) return;
+    this.jumps = this.jumps.filter((x) => x !== j);
+    this.unregisterJumpCommand(j);
     this.requestSave();
-    if (id) new Notice(t('slotAssigned', { name: this.slotLabel(id), n: i + 1 }), 8000);
+    this.refresh();
+    this.redrawSettings();
+  }
+
+  // открывает «Настройки → Горячие клавиши» сразу с поиском по команде ветки
+  openHotkeySettings(j) {
+    const name = this.jumpName(j);
+    const setting = this.app.setting;
+    try {
+      setting.open();
+      setting.openTabById('hotkeys');
+      const tab = setting.activeTab;
+      if (!tab || !tab.searchComponent) throw new Error('no hotkeys tab');
+      tab.searchComponent.setValue(name);
+      if (typeof tab.updateHotkeyVisibility === 'function') tab.updateHotkeyVisibility();
+      new Notice(t('hotkeyHint', { name }), 8000);
+    } catch (err) {
+      new Notice(t('hotkeyManual', { name }), 10000);
+    }
+  }
+
+  redrawSettings() {
     const tab = this.settingTab;
     if (tab && tab.containerEl && tab.containerEl.isConnected) tab.display();
   }
 
-  async openSlot(i) {
-    const id = this.slots[i];
-    if (!id) {
-      new Notice(t('slotEmpty', { n: i + 1 }));
-      return;
-    }
-    const node = this.buildTree().nodes.get(id);
+  async goJump(cmd) {
+    const j = this.jumps.find((x) => x.cmd === cmd);
+    if (!j) return;
+    const node = this.buildTree().nodes.get(j.id);
     if (!node) { new Notice(t('slotGone')); return; }
     const leaf = await this.activateView();
     if (leaf.view instanceof OutlineTreeView) leaf.view.zoomTo(node);
+    if (isNote(node.af)) await this.app.workspace.getLeaf(false).openFile(node.af);
   }
 
   /* ---------- строка под названием: описание, теги, превью ---------- */
@@ -1630,7 +1712,16 @@ module.exports = class OutlineTreePlugin extends Plugin {
       if (v.selectedId) v.selectedId = fn(v.selectedId);
       if (v.zoomId) v.zoomId = fn(v.zoomId);
     }
-    if (this.slots) this.slots = this.slots.map((id) => (id ? fn(id) : null));
+    if (this.jumps) {
+      const kept = [];
+      for (const j of this.jumps) {
+        const nid = fn(j.id);
+        if (!nid) { this.unregisterJumpCommand(j); continue; }
+        if (nid !== j.id) { j.id = nid; this.registerJumpCommand(j); }
+        kept.push(j);
+      }
+      this.jumps = kept;
+    }
     this.requestSave();
   }
 
@@ -1875,9 +1966,10 @@ module.exports = class OutlineTreePlugin extends Plugin {
     const add = (title, icon, cb) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(cb));
     if (node.isFolder || isNote(node.af)) {
       add(t('zoomIn'), 'zoom-in', () => view.zoomTo(node));
-      const slot = this.slots.indexOf(node.id);
-      if (slot >= 0) add(t('slotRemove', { n: slot + 1 }), 'star-off', () => this.setSlot(slot, null));
-      else add(t('slotMake'), 'star', () => new SlotSuggestModal(this.app, this, node).open());
+      const jump = this.jumpFor(node.id);
+      const key = jump ? this.hotkeyText(jump.cmd) : '';
+      add(key ? t('hotkeyChange', { key }) : t('hotkeyAssign'), 'keyboard', () => this.assignHotkey(node));
+      if (jump) add(t('hotkeyRemove'), 'x', () => this.removeJump(node.id));
       menu.addSeparator();
     }
     if (node.isFolder) {
