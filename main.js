@@ -705,7 +705,7 @@ class OutlineTreeView extends ItemView {
     const r = this.rowEl(id);
     if (r) {
       r.addClass('is-selected');
-      if (scroll) r.scrollIntoView({ block: 'nearest' });
+      if (scroll) r.scrollIntoView({ block: scroll === 'center' ? 'center' : 'nearest' });
     }
   }
 
@@ -731,7 +731,12 @@ class OutlineTreeView extends ItemView {
     for (let p = n.parent; p && p.parent; p = p.parent) this.plugin.fold[p.id] = true;
     this.plugin.requestSave();
     this.render();
-    this.select(n.id, true);
+    this.select(n.id, 'center');
+    // превью строк выше могут догрузиться и сдвинуть заметку вниз — докручиваем ещё раз
+    const id = n.id;
+    void this.plugin.previewsReady().then(() => {
+      if (this.selectedId === id) this.select(id, 'center');
+    });
   }
 
   selectedNode() {
@@ -1126,6 +1131,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
     }
     this.order = data.order || {};   // id контейнера -> упорядоченный список id детей
     this.fold = data.fold || {};     // id -> раскрыт ли узел
+    this.previewJobs = new Set();    // превью, которые читаются прямо сейчас
     this.pinned = new Set(Array.isArray(data.pinned) ? data.pinned : []); // закреплённые заметки — вверху своей папки
     this.opened = !!data.opened;
     // ветки с горячими клавишами: { cmd: id команды, id: узел дерева }
@@ -1517,6 +1523,17 @@ module.exports = class OutlineTreePlugin extends Plugin {
   }
 
   // первые строки текста без свойств, заголовков и разметки
+  // превью из кэша без ожидания; undefined — ещё не читали или файл изменился
+  cachedPreview(file) {
+    const hit = this.previews && this.previews.get(file.path);
+    return hit && file.stat && hit.mtime === file.stat.mtime ? hit.text : undefined;
+  }
+
+  // дождаться превью, которые сейчас читаются (их появление меняет высоту строк)
+  previewsReady() {
+    return Promise.all(Array.from(this.previewJobs));
+  }
+
   async previewOf(file) {
     if (!this.previews) this.previews = new Map();
     const hit = this.previews.get(file.path);
@@ -1562,16 +1579,25 @@ module.exports = class OutlineTreePlugin extends Plugin {
     if (desc) el.createDiv({ cls: 'ot-subtitle ot-desc', text: desc });
     if (st.subPreview && !(st.previewIfNoDescription && this.descriptionOf(file))) {
       const pe = el.createDiv('ot-subtitle ot-preview is-empty');
-      void (async () => {
-        try {
-          const t = await this.previewOf(file);
-          pe.setText(t || '');
-          pe.toggleClass('is-empty', !t);
-          sync();
-        } catch (err) {
-          // файл могли удалить, пока читали — просто не показываем превью
-        }
-      })();
+      const known = this.cachedPreview(file);
+      if (known !== undefined) {
+        // уже читали — ставим сразу, чтобы высота строк не менялась после отрисовки
+        pe.setText(known);
+        pe.toggleClass('is-empty', !known);
+      } else {
+        const job = (async () => {
+          try {
+            const t = await this.previewOf(file);
+            pe.setText(t || '');
+            pe.toggleClass('is-empty', !t);
+            sync();
+          } catch (err) {
+            // файл могли удалить, пока читали — просто не показываем превью
+          }
+        })();
+        this.previewJobs.add(job);
+        void job.then(() => this.previewJobs.delete(job));
+      }
     }
     if (st.subTags) {
       const tags = this.tagsOf(file);
