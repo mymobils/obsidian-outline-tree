@@ -1,0 +1,120 @@
+# Changelog
+
+What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
+
+## 1.6.4 — 2026-12-11
+
+- The selected row no longer gets an accent-colored frame. It gets a soft background, the same as on hover, so keyboard navigation stays visible.
+- The colored frame is now used only while dragging, to show where an item will land.
+
+**По-русски:** у выбранной строки больше нет цветной рамки, вместо неё мягкий фон. Рамка осталась только при перетаскивании.
+
+## 1.6.3 — 2026-12-11
+
+- Rows start at the left edge of the panel: there is no column for expand arrows anymore.
+- The expand arrow appears on hover, or on the row selected with the keyboard, to the left of the bullet. It lines up with the bullet, also on rows with a subtitle.
+- Collapsed branches stay recognizable without the arrow: their bullet has a halo.
+
+**По-русски:** слева больше нет колонки под стрелки, строки начинаются от края. Стрелка появляется при наведении слева от точки. Свёрнутую ветку видно по «ореолу» вокруг точки.
+
+## 1.6.2 — 2026-12-11
+
+- More compact nesting: one level is 16 px instead of 25 px.
+- The expand arrow no longer takes its own column; the indent guide runs under the parent's bullet.
+- Heading ticks follow the new bullet column.
+- The step can be changed in Style Settings → Outline Tree → Nesting indent (12–32 px).
+
+**По-русски:** вложенность компактнее, 16 px на уровень вместо 25. Линия вложенности идёт под точкой родителя. Шаг настраивается в Style Settings.
+
+## 1.6.1 — 2026-12-11
+
+- Tag rows show a tag icon and a dotted leader from the tag name to the number of notes.
+- Tag icons and colors set in Iconic appear in the tag tree; a colored tag is shown in bold.
+- The zoom header fits in one line: home › parent › current branch, with the buttons on the right. It wraps only when there is not enough room.
+
+**По-русски:** строки тегов со значком и пунктиром до числа заметок, иконки и цвета тегов из Iconic. Шапка погружения в одну строку: ⌂ › родитель › ветка.
+
+## 1.6.0 — 2026-12-11
+
+- **Tag tree.** The tag button in the toolbar switches the panel between notes and tags.
+- Nested tags (`#project/book`) are branches, with the number of notes next to each tag.
+- Under a tag come its nested tags, then the notes that have it. A sub-note whose parent has the same tag stays under its parent. A note with several tags appears under each of them.
+- Tags are case-insensitive: `#Project` and `#project` are one branch.
+- Tags expand, collapse and zoom like folders. Show current note, sorting and Collapse all work in the tag tree.
+- Right-clicking a note in the tag tree opens Obsidian's file menu, with items from other plugins. Drag and drop, pins and the + button are available only in the note tree.
+- The mode and the zoom are remembered for each view.
+
+**По-русски:** дерево тегов. Кнопка с тегами вверху переключает панель между заметками и тегами. Вложенные теги — ветки, под тегом его заметки, подзаметка с тем же тегом стоит под родителем. Теги раскрываются и погружаются как папки.
+
+## 1.5.1 — 2026-12-10
+
+- Fixed: Show current note did not scroll to notes further down the list. Previews under note titles loaded after the scroll and pushed the note out of view.
+- Previews that were already read appear at once, so the tree no longer jumps when it is redrawn.
+- Show current note puts the note in the middle of the list.
+
+**По-русски:** исправлено: «Показать текущую заметку» не прокручивала к заметкам внизу списка. Дерево больше не подпрыгивает при перерисовке.
+
+## 1.5.0 — 2026-12-09
+
+- **Sorting.** The sort button in the toolbar offers manual order, name (A to Z, Z to A), modified date and created date (newest or oldest first).
+- The manual order is kept while another sort is selected and comes back when you switch to manual.
+- With sorting by name or date, items can still be moved to another branch, but not reordered inside one.
+- Pinned notes stay on top in every mode. The `children` property always follows the manual order, so changing the sort does not rewrite notes.
+
+**По-русски:** сортировка вручную, по имени и по дате изменения или создания. Ручной порядок сохраняется, пока выбрана другая сортировка, и возвращается при переключении обратно.
+
+## 1.4.0 — 2026-12-09
+
+- **Pinned notes.** A pin button next to the + button keeps a note at the top of its own folder or parent note; other branches are not affected.
+- A pinned note shows an accent-colored pin. The pin follows renames and moves.
+- Pin and unpin are also in the context menu and available as a command.
+
+**По-русски:** булавка рядом с «+» закрепляет заметку наверху её папки. Закрепление сохраняется при переименовании и переносе.
+
+## 1.3.0 — 2026-12-09
+
+- **Icons from icon plugins.** Folder and note icons and colors set in Iconic (including its rules) or Iconize appear in the tree. Emoji icons are supported.
+- The tree refreshes when the icon plugin saves its icons.
+- Icons are assigned with the icon plugin's own “Change icon” item, which shows in the tree's context menu.
+
+**По-русски:** иконки и цвета папок и заметок из Iconic и Iconize видны в дереве. Назначаются через пункт «Change icon» в меню правой кнопки.
+
+## 1.2.0 — 2026-12-09
+
+- **Hotkeys for branches.** Right-click a folder or note → Assign hotkey. A “Go to: …” command is created and the Hotkeys settings open on it; the hotkey zooms the tree into that branch (a note also opens).
+- Any number of branches instead of nine numbered quick branches. Existing quick branches keep their hotkeys.
+- The assigned hotkey is shown next to the item in the tree and listed in the plugin settings.
+- Commands follow renames and are removed when the item is deleted.
+
+**По-русски:** горячие клавиши для любой папки или заметки: правой кнопкой → «Назначить горячую клавишу…». Сочетание видно рядом с названием в дереве.
+
+## 1.1.1 — 2026-12-09
+
+- Changes for the Obsidian community plugin review: no CSS `:has` selectors, the interface language is detected without reading local storage, release files are published with build provenance, and a contributing guide is added.
+
+**По-русски:** доработки по проверке каталога плагинов Obsidian.
+
+## 1.1.0 — 2026-12-09
+
+- **English interface.** All interface text is translated. The language follows Obsidian's, with a setting to force English or Russian.
+- Style Settings options have English titles with Russian translations.
+
+**По-русски:** английский интерфейс. Язык берётся из Obsidian, его можно задать в настройках.
+
+## 1.0.1 — 2026-12-09
+
+- Internal: note previews are read with async/await.
+
+**По-русски:** внутренние улучшения чтения превью.
+
+## 1.0.0 — 2026-12-09
+
+- First release: folders and notes as a collapsible outline, with drag and drop.
+- Sub-notes are linked to their parent through the `parent` and `children` properties.
+- Zoom into a branch with breadcrumbs, and a parent chain above the open note.
+- Headings of the open note shown as ticks in the tree; a click jumps to the heading.
+- Optional subtitles under notes: description, beginning of text, tags.
+- Folders can be shown as outline bullets; appearance options in Style Settings.
+- Up to nine quick branches bound to hotkeys that zoom the tree in.
+
+**По-русски:** первая версия: папки и заметки как аутлайн, перетаскивание, подзаметки через свойства `parent` и `children`, погружение в ветку, заголовки-засечки, подписи под заметками.

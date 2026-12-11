@@ -55,6 +55,8 @@ These are ordinary Obsidian links. They show up in backlinks and the graph, and 
   - `F2`: rename.
 - **Commands** for the open note: new sub-note, “Make current note a sub-note of…” (with search), move up one level, move up and down, zoom in. You can assign hotkeys to any of them.
 
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
 ## Settings
 
 - interface language;
@@ -105,5 +107,7 @@ MIT
 - назначать горячие клавиши папкам и заметкам: правой кнопкой → «Назначить горячую клавишу…», по сочетанию дерево сразу погружается в эту ветку, а сочетание видно рядом с названием;
 - управлять с клавиатуры: `Tab` / `Shift+Tab`, `Alt+↑/↓`, `Alt+→/←`, `Enter`, `F2`;
 - настраивать оформление через плагин Style Settings.
+
+Что менялось в каждой версии — в [CHANGELOG.md](CHANGELOG.md), у каждой версии есть краткое описание по-русски.
 
 **Установка.** Через BRAT: «Add beta plugin» → `https://github.com/mymobils/obsidian-outline-tree`. Или вручную: скачайте `main.js`, `manifest.json` и `styles.css` из последнего релиза и положите их в `<хранилище>/.obsidian/plugins/outline-tree/`.

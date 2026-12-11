@@ -40,5 +40,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${GITHUB_REF#refs/tags/}"
-          gh release create "$tag" --title "$tag" --notes "Outline Tree $tag" \
+          # описание релиза — раздел этой версии из CHANGELOG.md
+          awk -v h="## $tag" 'index($0, h " ") == 1 || $0 == h { on = 1; next } /^## / && on { exit } on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || echo "Outline Tree $tag" > notes.md
+          gh release create "$tag" --title "$tag" --notes-file notes.md \
             main.js manifest.json styles.css
