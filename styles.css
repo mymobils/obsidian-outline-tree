@@ -442,7 +442,7 @@ settings:
 /* ---------- погружение (zoom) ---------- */
 .ot-zoom {
   flex: 0 0 auto;
-  padding: 6px 12px 8px;
+  padding: 4px 8px 5px;
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
@@ -450,30 +450,32 @@ settings:
   display: none;
 }
 
-.ot-crumbs {
+/* ⌂ › родитель › Ветка — в одну строку, при нехватке места переносится */
+.ot-zoom-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
+  gap: 1px 2px;
+  min-height: 28px;
+  font-size: var(--ot-crumbs-size, var(--font-ui-small));
+  color: var(--ot-crumbs-color, var(--text-muted));
 }
 
 .ot-crumb {
   display: inline-flex;
   align-items: center;
-  max-width: 160px;
+  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 1px 4px;
+  padding: 2px 4px;
   border-radius: var(--radius-s);
   cursor: var(--cursor);
 }
 
 .ot-crumb svg {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 
 .ot-crumb:hover {
@@ -485,17 +487,10 @@ settings:
   color: var(--text-faint);
 }
 
-.ot-zoom-title-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-top: 4px;
-}
-
 .ot-zoom-title {
-  flex: 1 1 auto;
   min-width: 0;
-  font-size: var(--font-ui-large);
+  padding: 2px 4px;
+  font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold);
   line-height: var(--line-height-tight);
   color: var(--text-normal);
@@ -509,6 +504,12 @@ settings:
 
 .ot-zoom-title.is-active {
   color: var(--text-accent);
+}
+
+.ot-zoom-actions {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
 }
 
 /* ---------- заголовки-засечки ---------- */
@@ -835,20 +836,48 @@ body.ot-always-show-add .ot-pin.clickable-icon {
 
 /* ---------- дерево тегов ---------- */
 .ot-tag-icon svg {
-  width: 13px;
-  height: 13px;
-  color: var(--text-faint);
+  width: 15px;
+  height: 15px;
+}
+
+.ot-tag-icon {
+  color: var(--text-muted);
 }
 
 .ot-row.ot-tag-row .ot-title {
-  color: var(--text-normal);
+  flex: 0 1 auto;
+  color: var(--nav-item-color, var(--text-normal));
+}
+
+/* тег с цветом из Iconic: окрашены и значок, и название */
+.ot-row.ot-tag-colored .ot-tag-icon,
+.ot-row.ot-tag-colored .ot-title {
+  color: var(--ot-icon-color);
+}
+
+.ot-row.ot-tag-colored .ot-title {
   font-weight: var(--font-semibold);
+}
+
+/* пунктир от названия до числа заметок */
+.ot-leader {
+  flex: 1 1 auto;
+  min-width: 12px;
+  align-self: center;
+  height: 0;
+  margin: 3px 6px 0;
+  border-bottom: 2px dotted var(--text-faint);
+  opacity: 0.6;
 }
 
 .ot-count {
   flex: 0 0 auto;
-  margin-left: auto;
-  padding-left: 6px;
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
+}
+
+/* в дереве тегов отступы вложенности меньше */
+.ot-list.ot-tags-mode .ot-children {
+  margin-left: 8px;
+  padding-left: 3px;
 }

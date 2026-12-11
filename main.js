@@ -565,6 +565,7 @@ class OutlineTreeView extends ItemView {
     if (!this.listEl) return;
     const tree = this.tagMode ? this.plugin.buildTagTree() : this.plugin.buildTree();
     this.tree = tree;
+    this.listEl.toggleClass('ot-tags-mode', this.tagMode);
     const scroll = this.listEl.scrollTop;
     this.listEl.empty();
     this.visible = [];
@@ -596,37 +597,35 @@ class OutlineTreeView extends ItemView {
     el.toggleClass('is-hidden', base === root);
     if (base === root) return;
 
-    const crumbs = el.createDiv('ot-crumbs');
+    // одна строка: ⌂ › родитель › Текущая ветка   [+] [↖]
+    const line = el.createDiv('ot-zoom-line');
     const chain = [];
     for (let p = base.parent; p; p = p.parent) chain.unshift(p);
     for (const n of chain) {
-      const c = crumbs.createSpan({
+      const c = line.createSpan({
         cls: 'ot-crumb',
         attr: n === root ? { 'aria-label': this.tagMode ? t('allTags') : t('wholeVault') } : {},
       });
       if (n === root) setIcon(c, this.tagMode ? 'tags' : 'home');
       else c.setText(nodeName(n));
-      c.addEventListener('click', () => {
-        this.zoomTo(n);
-      });
-      crumbs.createSpan({ cls: 'ot-crumb-sep', text: '›' });
+      c.addEventListener('click', () => this.zoomTo(n));
+      line.createSpan({ cls: 'ot-crumb-sep', text: '›' });
     }
-
-    const titleRow = el.createDiv('ot-zoom-title-row');
-    const title = titleRow.createDiv({ cls: 'ot-zoom-title', text: base.isTag ? '#' + base.tag : nodeName(base) });
+    const title = line.createSpan({ cls: 'ot-zoom-title', text: base.isTag ? '#' + base.name : nodeName(base) });
     if ((base.fileId || base.id) === this.activeId) title.addClass('is-active');
     if (isNote(base.af)) {
       title.addEventListener('click', (e) => this.app.workspace.getLeaf(Keymap.isModEvent(e)).openFile(base.af));
     }
+    const actions = line.createSpan('ot-zoom-actions');
     if (!this.tagMode && (base.isFolder || isNote(base.af))) {
-      const add = titleRow.createDiv({
+      const add = actions.createSpan({
         cls: 'clickable-icon ot-zoom-add',
         attr: { 'aria-label': base.isFolder ? t('newNoteInFolder') : t('newSubNote') },
       });
       setIcon(add, 'plus');
       add.addEventListener('click', () => this.plugin.createNote(base));
     }
-    const up = titleRow.createDiv({ cls: 'clickable-icon', attr: { 'aria-label': t('upLevelKey') } });
+    const up = actions.createSpan({ cls: 'clickable-icon', attr: { 'aria-label': t('upLevelKey') } });
     setIcon(up, 'arrow-up-left');
     up.addEventListener('click', () => this.zoomOut());
   }
@@ -749,11 +748,17 @@ class OutlineTreeView extends ItemView {
       if (open) toggle.addClass('is-open');
     }
     const icon = row.createDiv('ot-icon ot-tag-icon');
-    setIcon(icon, 'hash');
-    if (hasKids && !open) icon.addClass('has-hidden');
+    // иконка и цвет тега из Iconic, если назначены
+    const custom = this.plugin.tagIconFor(node.tag);
+    if (custom && custom.color) {
+      row.addClass('ot-tag-colored');
+      setCssVar(row, '--ot-icon-color', this.plugin.cssColor(custom.color));
+    }
+    if (!(custom && custom.icon && this.plugin.renderPluginIcon(icon, custom))) setIcon(icon, 'tag');
     const text = row.createDiv('ot-text');
     const line = text.createDiv('ot-title-line');
     line.createDiv({ cls: 'ot-title', text: node.name });
+    line.createSpan('ot-leader');
     line.createSpan({ cls: 'ot-count', text: String(node.count) });
     this.visible.push(node);
     if (open) {
@@ -1767,6 +1772,20 @@ module.exports = class OutlineTreePlugin extends Plugin {
       }
     }
     return null;
+  }
+
+  // иконка тега из Iconic (ключ — имя тега без #)
+  tagIconFor(tag) {
+    const iconic = this.app.plugins && this.app.plugins.plugins && this.app.plugins.plugins.iconic;
+    const map = iconic && iconic.settings && iconic.settings.tagIcons;
+    if (!map || !tag) return null;
+    let v = map[tag];
+    if (!v) {
+      const low = tag.toLowerCase();
+      const key = Object.keys(map).find((k) => k.toLowerCase() === low);
+      v = key ? map[key] : null;
+    }
+    return v && (v.icon || v.color) ? { icon: v.icon || null, color: v.color || null, source: 'iconic' } : null;
   }
 
   // Iconize хранит lucide-иконки как «LiFolderOpen» -> «lucide-folder-open»
