@@ -64,6 +64,11 @@ const STRINGS = {
     viewTitle: 'Outline tree',
     newNote: 'New note',
     sortBy: 'Sort: {mode}',
+    showTags: 'Show tags',
+    showNotes: 'Show notes and folders',
+    noTags: 'No tags in the vault',
+    allTags: 'All tags',
+    openFileMenu: 'Open in new tab',
     'sort-manual': 'Manual (drag and drop)',
     'sort-name-asc': 'Name (A to Z)',
     'sort-name-desc': 'Name (Z to A)',
@@ -183,6 +188,11 @@ const STRINGS = {
     viewTitle: 'Дерево заметок',
     newNote: 'Новая заметка',
     sortBy: 'Сортировка: {mode}',
+    showTags: 'Показать теги',
+    showNotes: 'Показать заметки и папки',
+    noTags: 'В хранилище нет тегов',
+    allTags: 'Все теги',
+    openFileMenu: 'Открыть в новой вкладке',
     'sort-manual': 'Вручную (перетаскиванием)',
     'sort-name-asc': 'По имени (А → Я)',
     'sort-name-desc': 'По имени (Я → А)',
@@ -325,6 +335,11 @@ function formatHotkey(hk) {
 }
 
 // CSS-переменная на элементе: через setCssProps, где он есть, без прямого el.style.color
+// название узла: у тега — последняя часть, у файла и папки — имя без расширения
+function nodeName(n) {
+  return n.isTag ? n.name : displayName(n.af);
+}
+
 function setCssVar(el, name, value) {
   if (typeof el.setCssProps === 'function') el.setCssProps({ [name]: value });
   else el.style.setProperty(name, value);
@@ -427,6 +442,28 @@ class OutlineTreeView extends ItemView {
     this.dropTarget = null;
     this.zoomId = null;   // узел, в который «погрузились»
     this.base = null;     // фактический корень отображения
+    this.mode = 'tree';   // tree — папки и заметки, tags — дерево тегов
+    this.zooms = {};      // погружение запоминается отдельно для каждого режима
+  }
+
+  get tagMode() { return this.mode === 'tags'; }
+
+  setMode(mode) {
+    if (mode === this.mode) return;
+    this.zooms[this.mode] = this.zoomId;
+    this.mode = mode;
+    this.zoomId = this.zooms[mode] || null;
+    this.selectedId = null;
+    this.updateModeButton();
+    this.render();
+    this.app.workspace.requestSaveLayout();
+  }
+
+  updateModeButton() {
+    const b = this.modeButton;
+    if (!b) return;
+    b.setAttr('aria-label', this.tagMode ? t('showNotes') : t('showTags'));
+    b.toggleClass('is-active', this.tagMode);
   }
 
   getViewType() { return VIEW_TYPE; }
@@ -437,10 +474,13 @@ class OutlineTreeView extends ItemView {
   getState() {
     const s = super.getState();
     s.zoom = this.zoomId;
+    s.mode = this.mode;
     return s;
   }
 
   async setState(state, result) {
+    if (state && state.mode === 'tags') this.mode = 'tags';
+    this.updateModeButton();
     if (state && 'zoom' in state) this.zoomId = typeof state.zoom === 'string' ? state.zoom : null;
     await super.setState(state, result);
     this.render();
@@ -479,6 +519,8 @@ class OutlineTreeView extends ItemView {
       if (f) this.reveal(f);
     });
     this.headerButton(btns, 'chevrons-down-up', t('collapseAll'), () => this.plugin.collapseAll());
+    this.modeButton = this.headerButton(btns, 'tags', '', () => this.setMode(this.tagMode ? 'tree' : 'tags'));
+    this.updateModeButton();
 
     this.zoomEl = el.createDiv('ot-zoom');
     this.listEl = el.createDiv({ cls: 'ot-list', attr: { tabindex: '0' } });
@@ -521,7 +563,7 @@ class OutlineTreeView extends ItemView {
 
   render() {
     if (!this.listEl) return;
-    const tree = this.plugin.buildTree();
+    const tree = this.tagMode ? this.plugin.buildTagTree() : this.plugin.buildTree();
     this.tree = tree;
     const scroll = this.listEl.scrollTop;
     this.listEl.empty();
@@ -539,7 +581,7 @@ class OutlineTreeView extends ItemView {
     if (!base.children.length && !showHeadings) {
       this.listEl.createDiv({
         cls: 'ot-empty',
-        text: base === tree.root ? t('emptyVault') : t('emptyBranch'),
+        text: base === tree.root ? (this.tagMode ? t('noTags') : t('emptyVault')) : t('emptyBranch'),
       });
     }
     for (const n of base.children) this.renderNode(n, this.listEl);
@@ -558,9 +600,12 @@ class OutlineTreeView extends ItemView {
     const chain = [];
     for (let p = base.parent; p; p = p.parent) chain.unshift(p);
     for (const n of chain) {
-      const c = crumbs.createSpan({ cls: 'ot-crumb', attr: n === root ? { 'aria-label': t('wholeVault') } : {} });
-      if (n === root) setIcon(c, 'home');
-      else c.setText(displayName(n.af));
+      const c = crumbs.createSpan({
+        cls: 'ot-crumb',
+        attr: n === root ? { 'aria-label': this.tagMode ? t('allTags') : t('wholeVault') } : {},
+      });
+      if (n === root) setIcon(c, this.tagMode ? 'tags' : 'home');
+      else c.setText(nodeName(n));
       c.addEventListener('click', () => {
         this.zoomTo(n);
       });
@@ -568,12 +613,12 @@ class OutlineTreeView extends ItemView {
     }
 
     const titleRow = el.createDiv('ot-zoom-title-row');
-    const title = titleRow.createDiv({ cls: 'ot-zoom-title', text: displayName(base.af) });
-    if (base.id === this.activeId) title.addClass('is-active');
+    const title = titleRow.createDiv({ cls: 'ot-zoom-title', text: base.isTag ? '#' + base.tag : nodeName(base) });
+    if ((base.fileId || base.id) === this.activeId) title.addClass('is-active');
     if (isNote(base.af)) {
       title.addEventListener('click', (e) => this.app.workspace.getLeaf(Keymap.isModEvent(e)).openFile(base.af));
     }
-    if (base.isFolder || isNote(base.af)) {
+    if (!this.tagMode && (base.isFolder || isNote(base.af))) {
       const add = titleRow.createDiv({
         cls: 'clickable-icon ot-zoom-add',
         attr: { 'aria-label': base.isFolder ? t('newNoteInFolder') : t('newSubNote') },
@@ -606,13 +651,20 @@ class OutlineTreeView extends ItemView {
   renderNode(node, parentEl) {
     const item = parentEl.createDiv('ot-item');
     const row = item.createDiv('ot-row');
+    // в дереве тегов одна заметка может стоять под несколькими тегами:
+    // id строки уникален, а fid — это id самой заметки
+    const fid = node.fileId || node.id;
     row.dataset.id = node.id;
-    row.draggable = true;
+    row.dataset.fid = fid;
+    row.draggable = !this.tagMode;
     if (node.isFolder) row.addClass('ot-folder');
-    if (node.id === this.activeId) row.addClass('is-active');
+    if (node.isTag) row.addClass('ot-tag-row');
+    if (fid === this.activeId) row.addClass('is-active');
     if (node.id === this.selectedId) row.addClass('is-selected');
 
-    const showHeadings = this.plugin.showHeadingsFor(node, this.activeId);
+    if (node.isTag) return this.renderTagNode(node, item, row);
+
+    const showHeadings = !this.tagMode && this.plugin.showHeadingsFor(node, this.activeId);
     const hasKids = node.children.length > 0 || showHeadings;
     const open = hasKids && this.plugin.isExpanded(node);
 
@@ -649,7 +701,7 @@ class OutlineTreeView extends ItemView {
     const text = row.createDiv('ot-text');
     const titleLine = text.createDiv('ot-title-line');
     titleLine.createDiv({ cls: 'ot-title', text: displayName(node.af) });
-    const jump = this.plugin.jumpFor(node.id);
+    const jump = this.plugin.jumpFor(fid);
     if (jump) {
       const badge = titleLine.createSpan({ cls: 'ot-hotkey' });
       badge.dataset.cmd = jump.cmd;
@@ -662,7 +714,7 @@ class OutlineTreeView extends ItemView {
       this.plugin.fillSubtitle(sub, node.af);
     }
 
-    if (node.isFolder || isNote(node.af)) {
+    if (!this.tagMode && (node.isFolder || isNote(node.af))) {
       if (isNote(node.af)) {
         const pinned = this.plugin.isPinned(node.id);
         const pin = row.createDiv({
@@ -683,6 +735,29 @@ class OutlineTreeView extends ItemView {
     if (open) {
       const kids = item.createDiv('ot-children');
       if (showHeadings) this.renderHeadings(node.af, kids);
+      for (const c of node.children) this.renderNode(c, kids);
+    }
+  }
+
+  // строка тега: раскрывается как папка, внутри — вложенные теги и заметки с этим тегом
+  renderTagNode(node, item, row) {
+    const hasKids = node.children.length > 0;
+    const open = hasKids && this.plugin.isExpanded(node);
+    const toggle = row.createDiv('ot-toggle');
+    if (hasKids) {
+      setIcon(toggle, 'chevron-right');
+      if (open) toggle.addClass('is-open');
+    }
+    const icon = row.createDiv('ot-icon ot-tag-icon');
+    setIcon(icon, 'hash');
+    if (hasKids && !open) icon.addClass('has-hidden');
+    const text = row.createDiv('ot-text');
+    const line = text.createDiv('ot-title-line');
+    line.createDiv({ cls: 'ot-title', text: node.name });
+    line.createSpan({ cls: 'ot-count', text: String(node.count) });
+    this.visible.push(node);
+    if (open) {
+      const kids = item.createDiv('ot-children');
       for (const c of node.children) this.renderNode(c, kids);
     }
   }
@@ -714,13 +789,20 @@ class OutlineTreeView extends ItemView {
     const f = this.app.workspace.getActiveFile();
     this.activeId = f ? idOf(f) : null;
     this.listEl.querySelectorAll('.ot-row.is-active').forEach((r) => r.removeClass('is-active'));
-    const r = this.activeId ? this.rowEl(this.activeId) : null;
-    if (r) r.addClass('is-active');
+    if (this.activeId) {
+      this.listEl.querySelectorAll(`.ot-row[data-fid="${CSS.escape(this.activeId)}"]`).forEach((r) => r.addClass('is-active'));
+    }
   }
 
   reveal(file) {
-    const tree = this.plugin.buildTree();
-    const n = tree.nodes.get(idOf(file));
+    const tree = this.tagMode ? this.plugin.buildTagTree() : this.plugin.buildTree();
+    let n = tree.nodes.get(idOf(file));
+    if (this.tagMode) {
+      // первое место, где заметка стоит под тегом (внутри погружения, если можно)
+      const all = Array.from(tree.nodes.values()).filter((x) => x.fileId === idOf(file));
+      const inZoom = (x) => { for (let p = x; p; p = p.parent) if (p.id === this.zoomId) return true; return false; };
+      n = all.find(inZoom) || all[0];
+    }
     if (!n) return;
     // если заметка вне текущего погружения — выходим на верх
     if (this.zoomId) {
@@ -744,6 +826,7 @@ class OutlineTreeView extends ItemView {
   }
 
   newNoteFromSelection() {
+    if (this.tagMode) return this.plugin.createNote(this.plugin.buildTree().root);
     const n = this.selectedNode();
     if (!n) return this.plugin.createNote(this.base || this.tree.root);
     if (n.isFolder) return this.plugin.createNote(n);
@@ -751,6 +834,7 @@ class OutlineTreeView extends ItemView {
   }
 
   newFolderFromSelection() {
+    if (this.tagMode) return this.plugin.createFolder(this.plugin.buildTree().root);
     const n = this.selectedNode();
     return this.plugin.createFolder(n || this.base || this.tree.root);
   }
@@ -788,11 +872,11 @@ class OutlineTreeView extends ItemView {
         return;
       }
       // клик по маркеру (точке или значку папки) — погрузиться в эту ветку
-      if (t.closest('.ot-icon') && (node.isFolder || isNote(node.af))) {
+      if (t.closest('.ot-icon') && (node.isFolder || node.isTag || isNote(node.af))) {
         this.zoomTo(node);
         return;
       }
-      if (node.isFolder) {
+      if (node.isFolder || node.isTag) {
         this.plugin.toggle(node);
         return;
       }
@@ -803,9 +887,17 @@ class OutlineTreeView extends ItemView {
       e.preventDefault();
       const node = nodeOf(rowOf(e));
       const menu = new Menu();
-      if (node) {
+      if (node && this.tagMode) {
+        this.select(node.id);
+        this.fillTagModeMenu(menu, node);
+      } else if (node) {
         this.select(node.id);
         this.plugin.fillMenu(menu, node, this);
+      } else if (this.tagMode) {
+        if (this.base && this.base.parent) {
+          menu.addItem((i) => i.setTitle(t('upLevel')).setIcon('arrow-up-left').onClick(() => this.zoomOut()));
+        }
+        menu.addItem((i) => i.setTitle(t('showNotes')).setIcon('list-tree').onClick(() => this.setMode('tree')));
       } else {
         menu.addItem((i) => i.setTitle(t('newNote')).setIcon('file-plus')
           .onClick(() => this.plugin.createNote(this.base || this.tree.root)));
@@ -818,8 +910,9 @@ class OutlineTreeView extends ItemView {
       menu.showAtMouseEvent(e);
     });
 
-    // перетаскивание
+    // перетаскивание (в дереве тегов строки не перетаскиваются)
     this.registerDomEvent(list, 'dragstart', (e) => {
+      if (this.tagMode) return;
       const row = rowOf(e);
       const node = nodeOf(row);
       if (!node) return;
@@ -878,7 +971,7 @@ class OutlineTreeView extends ItemView {
       if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); this.zoomOut(); return; }
       if (e.altKey && e.key === 'ArrowRight') {
         e.preventDefault();
-        if (node && (node.isFolder || isNote(node.af))) this.zoomTo(node);
+        if (node && (node.isFolder || node.isTag || isNote(node.af))) this.zoomTo(node);
         return;
       }
       if (!node) {
@@ -886,6 +979,11 @@ class OutlineTreeView extends ItemView {
           e.preventDefault();
           this.select(this.visible[0].id, true);
         }
+        return;
+      }
+      // перестановки и переименование — только в обычном дереве
+      if (this.tagMode && (e.key === 'Tab' || e.key === 'F2' || (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')))) {
+        e.preventDefault();
         return;
       }
       if (e.key === 'Tab') {
@@ -918,7 +1016,7 @@ class OutlineTreeView extends ItemView {
           break;
         case 'Enter':
           e.preventDefault();
-          if (node.isFolder) p.toggle(node);
+          if (node.isFolder || node.isTag) p.toggle(node);
           else this.app.workspace.getLeaf(false).openFile(node.af);
           break;
         case 'F2':
@@ -927,6 +1025,18 @@ class OutlineTreeView extends ItemView {
           break;
       }
     });
+  }
+
+  // меню в дереве тегов: у заметки — обычное меню файла Obsidian (с пунктами других плагинов)
+  fillTagModeMenu(menu, node) {
+    if (node.isTag) {
+      menu.addItem((i) => i.setTitle(t('zoomIn')).setIcon('zoom-in').onClick(() => this.zoomTo(node)));
+      return;
+    }
+    menu.addItem((i) => i.setTitle(t('openFileMenu')).setIcon('file-symlink')
+      .onClick(() => this.app.workspace.getLeaf('tab').openFile(node.af)));
+    menu.addItem((i) => i.setTitle(t('zoomIn')).setIcon('zoom-in').onClick(() => this.zoomTo(node)));
+    this.app.workspace.trigger('file-menu', menu, node.af, 'outline-tree-tags');
   }
 
   dropPosition(e, row, src, target) {
@@ -1182,7 +1292,8 @@ module.exports = class OutlineTreePlugin extends Plugin {
         const a = this.parentChanged(file);
         const b = this.headingsChanged(file);
         const byTime = /^mtime-/.test(this.settings.sortMode || '');
-        if (a || b || byTime) this.refresh();
+        const c = this.tagsChanged(file);
+        if (a || b || byTime || c) this.refresh();
       }));
       const onResolved = metadataCache.on('resolved', () => {
         metadataCache.offref(onResolved);
@@ -1502,7 +1613,10 @@ module.exports = class OutlineTreePlugin extends Plugin {
     const node = this.buildTree().nodes.get(j.id);
     if (!node) { new Notice(t('slotGone')); return; }
     const leaf = await this.activateView();
-    if (leaf.view instanceof OutlineTreeView) leaf.view.zoomTo(node);
+    if (leaf.view instanceof OutlineTreeView) {
+      leaf.view.setMode('tree');
+      leaf.view.zoomTo(node);
+    }
     if (isNote(node.af)) await this.app.workspace.getLeaf(false).openFile(node.af);
   }
 
@@ -1726,6 +1840,16 @@ module.exports = class OutlineTreePlugin extends Plugin {
     return this.headingsOf(node.af).length > 0;
   }
 
+  // набор тегов заметки поменялся — дерево тегов нужно перестроить (если оно где-то открыто)
+  tagsChanged(file) {
+    if (!this.tagSigs) this.tagSigs = new Map();
+    const sig = this.tagsOf(file).join('|');
+    const before = this.tagSigs.has(file.path) ? this.tagSigs.get(file.path) : '';
+    this.tagSigs.set(file.path, sig);
+    if (before === sig) return false;
+    return this.getViews().some((v) => v.tagMode);
+  }
+
   // перерисовываем дерево, только если у показанной заметки поменялся набор заголовков
   headingsChanged(file) {
     if (!isNote(file) || this.settings.headings === 'none') return false;
@@ -1813,6 +1937,81 @@ module.exports = class OutlineTreePlugin extends Plugin {
   }
 
   /* ---------- модель дерева ---------- */
+
+  // Дерево тегов: вложенные теги (#проект/книга) — ветки, под тегом — заметки с ним.
+  // Если родитель заметки (свойство parent) тоже с этим тегом, заметка стоит под ним.
+  buildTagTree() {
+    const root = { id: 'tags:/', isTag: true, tag: '', name: '', children: [], parent: null, files: [] };
+    const nodes = new Map([[root.id, root]]);
+    const tagNode = (tag) => {
+      const id = 'tag:' + tag.toLowerCase();
+      let n = nodes.get(id);
+      if (n) return n;
+      const cut = tag.lastIndexOf('/');
+      const parent = cut > 0 ? tagNode(tag.slice(0, cut)) : root;
+      n = { id, isTag: true, tag, name: cut > 0 ? tag.slice(cut + 1) : tag, children: [], parent, files: [] };
+      parent.children.push(n);
+      nodes.set(id, n);
+      return n;
+    };
+    if (!this.tagSigs) this.tagSigs = new Map();
+    for (const f of this.app.vault.getMarkdownFiles()) {
+      const seen = new Set();
+      const raws = this.tagsOf(f);
+      this.tagSigs.set(f.path, raws.join('|'));
+      for (const raw of raws) {
+        const tag = raw.replace(/^#/, '').replace(/\/+$/, '');
+        if (!tag || seen.has(tag.toLowerCase())) continue;
+        seen.add(tag.toLowerCase());
+        tagNode(tag).files.push(f);
+      }
+    }
+    const main = this.buildTree(true);
+    const tagList = Array.from(nodes.values());
+    for (const tn of tagList) {
+      if (!tn.files.length) continue;
+      const own = new Map();
+      for (const f of tn.files) {
+        const n = { id: tn.id + '|' + idOf(f), fileId: idOf(f), af: f, children: [], parent: null };
+        own.set(f.path, n);
+        nodes.set(n.id, n);
+      }
+      for (const f of tn.files) {
+        const n = own.get(f.path);
+        let up = main.nodes.get(idOf(f));
+        up = up && up.parent;
+        while (up && !up.isFolder && !(up.af && own.has(up.af.path))) up = up.parent;
+        const host = up && !up.isFolder ? own.get(up.af.path) : tn;
+        n.parent = host;
+        host.children.push(n);
+      }
+    }
+    // число заметок под тегом вместе с вложенными тегами
+    const countOf = (tn) => {
+      const set = new Set(tn.files.map((f) => f.path));
+      for (const c of tn.children) if (c.isTag) countOf(c).forEach((p) => set.add(p));
+      tn.count = set.size;
+      return set;
+    };
+    countOf(root);
+    for (const n of nodes.values()) if (n.children.length > 1) this.sortTagChildren(n);
+    return { root, nodes };
+  }
+
+  sortTagChildren(n) {
+    const mode = this.settings.sortMode || 'manual';
+    const [kind, dir] = mode === 'manual' ? ['name', 'asc'] : mode.split('-');
+    const sign = dir === 'desc' ? -1 : 1;
+    n.children.sort((a, b) => {
+      if (a.isTag !== b.isTag) return a.isTag ? -1 : 1;
+      if (a.isTag) return collator.compare(a.name, b.name);
+      const pa = this.pinned.has(a.fileId), pb = this.pinned.has(b.fileId);
+      if (pa !== pb) return pa ? -1 : 1;
+      const byName = collator.compare(displayName(a.af), displayName(b.af));
+      if (kind === 'name') return sign * byName;
+      return sign * ((a.af.stat ? a.af.stat[kind] : 0) - (b.af.stat ? b.af.stat[kind] : 0)) || byName;
+    });
+  }
 
   // manual = true — порядок как в ручной сортировке, что бы ни было выбрано на экране;
   // по нему считаются перестановки, чтобы ручная последовательность не портилась
@@ -1904,7 +2103,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
 
   isExpanded(node) {
     const v = this.fold[node.id];
-    return v === undefined ? !node.isFolder : v; // папки по умолчанию свёрнуты, заметки раскрыты
+    return v === undefined ? !(node.isFolder || node.isTag) : v; // папки и теги по умолчанию свёрнуты, заметки раскрыты
   }
 
   setExpanded(node, value) {
@@ -1919,6 +2118,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
 
   collapseAll() {
     for (const n of this.buildTree().nodes.values()) if (n.children.length) this.fold[n.id] = false;
+    for (const n of this.buildTagTree().nodes.values()) if (n.parent && n.children.length) this.fold[n.id] = false;
     this.requestSave();
     this.refresh();
   }

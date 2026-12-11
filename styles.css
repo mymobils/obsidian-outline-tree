@@ -832,3 +832,23 @@ body.ot-always-show-add .ot-pin.clickable-icon {
 .ot-view .nav-action-button.is-active {
   color: var(--text-accent);
 }
+
+/* ---------- дерево тегов ---------- */
+.ot-tag-icon svg {
+  width: 13px;
+  height: 13px;
+  color: var(--text-faint);
+}
+
+.ot-row.ot-tag-row .ot-title {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.ot-count {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 6px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
