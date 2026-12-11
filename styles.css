@@ -284,8 +284,8 @@ settings:
 .ot-list {
   flex: 1 1 auto;
   overflow-y: auto;
-  /* слева место под стрелки верхнего уровня: они стоят левее маркера */
-  padding: 4px 8px 48px 20px;
+  /* слева узкое поле: в нём при наведении появляется стрелка верхнего уровня */
+  padding: 4px 8px 48px 14px;
   outline: none;
 }
 
@@ -338,14 +338,29 @@ settings:
 }
 
 .ot-toggle {
-  opacity: 0.6;
-  /* стрелка висит в отступе слева от маркера и не сдвигает строку вправо */
-  margin-left: -20px;
+  /* стрелка не занимает места в строке: висит слева от маркера и видна при наведении */
+  position: absolute;
+  left: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  flex: none;
+  width: 12px;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.ot-row:hover .ot-toggle,
+.ot-row.is-selected .ot-toggle {
+  opacity: 0.7;
+}
+
+.ot-toggle:hover {
+  opacity: 1;
 }
 
 .ot-toggle svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   transition: transform 120ms ease;
 }
 
@@ -680,6 +695,12 @@ settings:
 .ot-row.has-sub .ot-icon,
 .ot-row.has-sub .ot-add {
   margin-top: 1px;
+}
+
+/* у строки с подписью стрелка на уровне названия, как и маркер */
+.ot-row.has-sub .ot-toggle {
+  top: 3px;
+  transform: none;
 }
 
 .ot-row.is-active .ot-subtitle {
