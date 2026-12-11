@@ -35,8 +35,8 @@ settings:
     title: Nesting indent
     title.ru: Отступ вложенных уровней
     type: variable-number-slider
-    default: 17
-    min: 8
+    default: 16
+    min: 12
     max: 32
     step: 1
     format: px
@@ -284,7 +284,8 @@ settings:
 .ot-list {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: 4px 8px 48px;
+  /* слева место под стрелки верхнего уровня: они стоят левее маркера */
+  padding: 4px 8px 48px 20px;
   outline: none;
 }
 
@@ -338,6 +339,8 @@ settings:
 
 .ot-toggle {
   opacity: 0.6;
+  /* стрелка висит в отступе слева от маркера и не сдвигает строку вправо */
+  margin-left: -20px;
 }
 
 .ot-toggle svg {
@@ -397,9 +400,9 @@ settings:
   opacity: 1;
 }
 
-/* вложенность с направляющими линиями */
+/* вложенность с направляющими линиями: линия идёт под маркером родителя */
 .ot-children {
-  margin-left: 17px;
+  margin-left: 9px;
   padding-left: 6px;
   border-left: 1px solid var(--indentation-guide-color, var(--background-modifier-border));
 }
@@ -545,7 +548,7 @@ settings:
 .ot-heading-mark {
   flex: 0 0 16px;
   height: 16px;
-  margin-left: 22px;
+  margin-left: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -691,7 +694,7 @@ settings:
 }
 
 .ot-children {
-  margin-left: var(--ot-indent, 17px);
+  padding-left: calc(var(--ot-indent, 16px) - 10px);
   border-left-color: var(--ot-guide-color, var(--indentation-guide-color, var(--background-modifier-border)));
 }
 
@@ -874,10 +877,4 @@ body.ot-always-show-add .ot-pin.clickable-icon {
   flex: 0 0 auto;
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
-}
-
-/* в дереве тегов отступы вложенности меньше */
-.ot-list.ot-tags-mode .ot-children {
-  margin-left: 8px;
-  padding-left: 3px;
 }
