@@ -76,6 +76,12 @@ const STRINGS = {
     modeCalModified: 'Calendar: by modification date (click again — by creation)',
     calAll: 'Whole calendar',
     calNoDay: 'No day',
+    calList: 'List',
+    calGrid: 'Month grid',
+    calPrev: 'Previous month',
+    calNext: 'Next month',
+    calToday: 'Go to today',
+    calTodayShort: 'Today',
     noNotes: 'No notes',
     noTags: 'No tags in the vault',
     allTags: 'All tags',
@@ -215,6 +221,12 @@ const STRINGS = {
     modeCalModified: 'Календарь: по дате изменения (ещё раз — по созданию)',
     calAll: 'Весь календарь',
     calNoDay: 'Без числа',
+    calList: 'Список',
+    calGrid: 'Плитка',
+    calPrev: 'Предыдущий месяц',
+    calNext: 'Следующий месяц',
+    calToday: 'К сегодняшнему дню',
+    calTodayShort: 'Сегодня',
     noNotes: 'Нет заметок',
     noTags: 'В хранилище нет тегов',
     allTags: 'Все теги',
@@ -528,6 +540,9 @@ class OutlineTreeView extends ItemView {
     this.base = null;     // фактический корень отображения
     this.mode = 'tree';   // tree — папки и заметки, tags — дерево тегов, calendar — год › месяц › день
     this.calKind = 'ctime'; // календарь по дате создания (ctime) или изменения (mtime)
+    this.calView = 'list';  // календарь списком (list) или плиткой — сеткой месяца (grid)
+    this.calDay = null;     // выбранный в сетке день 'YYYY-MM-DD'
+    this.calMonth = null;   // показанный в сетке месяц 'YYYY-MM'
     this.zooms = {};      // погружение запоминается отдельно для каждого режима
     this.modeButtons = {};
   }
@@ -554,8 +569,21 @@ class OutlineTreeView extends ItemView {
     this.app.workspace.requestSaveLayout();
   }
 
+  setCalView(view) {
+    if (this.calView === view) return;
+    this.calView = view;
+    this.selectedId = null;
+    this.updateModeButton();
+    this.render();
+    this.app.workspace.requestSaveLayout();
+  }
+
   updateModeButton() {
     for (const b of this.createButtons || []) b.toggleClass('ot-hidden', this.groupMode);
+    if (this.calSwitch) {
+      this.calSwitch.toggleClass('ot-hidden', !this.calMode);
+      for (const v in this.calViewButtons) this.calViewButtons[v].toggleClass('is-active', v === (this.calView === 'grid' ? 'grid' : 'list'));
+    }
     const bs = this.modeButtons;
     if (!bs || !bs.tree) return;
     for (const m in bs) bs[m].toggleClass('is-active', m === this.mode);
@@ -584,12 +612,14 @@ class OutlineTreeView extends ItemView {
     s.zoom = this.zoomId;
     s.mode = this.mode;
     s.cal = this.calKind;
+    s.calView = this.calView;
     return s;
   }
 
   async setState(state, result) {
     if (state && (state.mode === 'tags' || state.mode === 'calendar')) this.mode = state.mode;
     if (state && state.cal === 'mtime') this.calKind = 'mtime';
+    if (state && state.calView === 'grid') this.calView = 'grid';
     this.updateModeButton();
     if (state && 'zoom' in state) this.zoomId = typeof state.zoom === 'string' ? state.zoom : null;
     await super.setState(state, result);
@@ -638,13 +668,20 @@ class OutlineTreeView extends ItemView {
     mb.tags = this.headerButton(btns, 'tags', t('modeTags'), () => this.setMode('tags'));
     mb.calendar = this.headerButton(btns, 'calendar', '', () => this.setMode('calendar'));
     for (const m in mb) mb[m].addClass('ot-mode-btn');
+    // в календаре справа от его кнопки — выбор вида: список или плитка
+    this.calSwitch = btns.createDiv('ot-cal-switch');
+    this.calViewButtons = {};
+    for (const [view, icon, label] of [['list', 'list', t('calList')], ['grid', 'layout-grid', t('calGrid')]]) {
+      const b = this.calSwitch.createDiv({ cls: 'clickable-icon ot-cal-switch-btn', attr: { 'aria-label': label } });
+      setIcon(b, icon);
+      b.addEventListener('click', () => this.setCalView(view));
+      this.calViewButtons[view] = b;
+    }
     this.updateModeButton();
 
     this.zoomEl = el.createDiv('ot-zoom');
     this.listEl = el.createDiv({ cls: 'ot-list', attr: { tabindex: '0' } });
     this.bindEvents();
-    // сочетания могли поменять в настройках — обновляем значки, когда мышь возвращается в дерево
-    this.registerDomEvent(this.listEl, 'mouseenter', () => this.updateHotkeyBadges());
     this.render();
   }
 
@@ -694,6 +731,15 @@ class OutlineTreeView extends ItemView {
     this.visible = [];
     const active = this.app.workspace.getActiveFile();
     this.activeId = active ? idOf(active) : null;
+    this.listEl.toggleClass('ot-cal-grid-mode', this.calMode && this.calView === 'grid');
+    if (this.calMode && this.calView === 'grid') {
+      this.zoomId = null;
+      this.base = tree.root;
+      this.renderZoomHeader();
+      this.renderMonthGrid(tree);
+      this.listEl.scrollTop = scroll;
+      return;
+    }
 
     let base = this.zoomId ? tree.nodes.get(this.zoomId) : null;
     if (!base) { base = tree.root; this.zoomId = null; }
@@ -828,13 +874,6 @@ class OutlineTreeView extends ItemView {
     const text = row.createDiv('ot-text');
     const titleLine = text.createDiv('ot-title-line');
     titleLine.createDiv({ cls: 'ot-title', text: displayName(node.af) });
-    const jump = this.plugin.jumpFor(fid);
-    if (jump) {
-      const badge = titleLine.createSpan({ cls: 'ot-hotkey' });
-      badge.dataset.cmd = jump.cmd;
-      badge.setText(this.plugin.hotkeyText(jump.cmd));
-      badge.toggleClass('is-empty', !badge.textContent);
-    }
     // в календаре справа — время создания или изменения
     if (node.time) titleLine.createSpan({ cls: 'ot-time', text: formatTime(node.time) });
     if (isNote(node.af) && this.plugin.hasSubtitle()) {
@@ -844,16 +883,19 @@ class OutlineTreeView extends ItemView {
     }
 
     if (!this.groupMode && (node.isFolder || isNote(node.af))) {
+      // кнопки висят поверх строки на уровне названия и не сужают подписи под ним
+      const actions = row.createDiv('ot-actions');
+      row.dataset.actions = isNote(node.af) ? '2' : '1';
       if (isNote(node.af)) {
         const pinned = this.plugin.isPinned(node.id);
-        const pin = row.createDiv({
+        const pin = actions.createDiv({
           cls: 'ot-pin clickable-icon' + (pinned ? ' is-pinned' : ''),
           attr: { 'aria-label': pinned ? t('unpin') : t('pin') },
         });
         setIcon(pin, 'pin');
         if (pinned) row.addClass('is-pinned');
       }
-      const add = row.createDiv({
+      const add = actions.createDiv({
         cls: 'ot-add clickable-icon',
         attr: { 'aria-label': node.isFolder ? t('newNoteInFolder') : t('newSubNote') },
       });
@@ -921,20 +963,92 @@ class OutlineTreeView extends ItemView {
     for (const c of node.children) this.renderNode(c, parentEl);
   }
 
+  // плитка: месяц сеткой (всегда 6 недель); под числом закрашенная точка — ежедневная заметка,
+  // колечко — другие заметки этого дня; ниже сетки — заметки выбранного дня
+  renderMonthGrid(tree) {
+    const plugin = this.plugin;
+    const keyOf = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    const todayKey = keyOf(new Date());
+    if (!this.calDay) this.calDay = todayKey;
+    if (!this.calMonth) this.calMonth = this.calDay.slice(0, 7);
+    const [y, m] = this.calMonth.split('-').map(Number);
+    const lang = LANG === 'ru' ? 'ru' : 'en';
+    const weekStart = lang === 'ru' ? 1 : 0; // по-русски неделя с понедельника
+    const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+
+    // в дне сначала ежедневная заметка (isDaily), потом остальные
+    const kidsOf = (key) => { const n = tree.nodes.get('cal:' + key); return n ? n.children : []; };
+    const goMonth = (d) => { this.calMonth = d.getFullYear() + '-' + pad2(d.getMonth() + 1); };
+
+    const wrap = this.listEl.createDiv('ot-cal-grid-wrap');
+    const head = wrap.createDiv('ot-cal-head');
+    const first = new Date(y, m - 1, 1);
+    head.createDiv({ cls: 'ot-cal-title', text: cap(new Intl.DateTimeFormat(lang, { month: 'short' }).format(first)) + ' ' + y });
+    const navBox = head.createDiv('ot-cal-navbox');
+    const nav = (icon, label, delta) => {
+      const b = navBox.createDiv({ cls: 'clickable-icon ot-cal-nav', attr: { 'aria-label': label } });
+      setIcon(b, icon);
+      b.addEventListener('click', () => { goMonth(new Date(y, m - 1 + delta, 1)); this.render(); });
+    };
+    nav('chevron-left', t('calPrev'), -1);
+    const today = navBox.createDiv({ cls: 'ot-cal-today', text: t('calTodayShort'), attr: { 'aria-label': t('calToday') } });
+    today.addEventListener('click', () => {
+      this.calDay = todayKey;
+      this.calMonth = todayKey.slice(0, 7);
+      this.render();
+    });
+    nav('chevron-right', t('calNext'), 1);
+
+    const grid = wrap.createDiv('ot-cal-grid');
+    const wd = new Intl.DateTimeFormat(lang, { weekday: 'short' });
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(2024, 0, 7 + weekStart + i); // 7 января 2024 — воскресенье
+      grid.createDiv({ cls: 'ot-cal-wd', text: wd.format(d).replace('.', '').toUpperCase() });
+    }
+    const lead = (first.getDay() - weekStart + 7) % 7;
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(y, m - 1, 1 - lead + i);
+      const key = keyOf(d);
+      const kids = kidsOf(key);
+      const daily = kids.filter((k) => k.isDaily), others = kids.filter((k) => !k.isDaily);
+      const cell = grid.createDiv('ot-cal-cell');
+      cell.createDiv({ cls: 'ot-cal-num', text: String(d.getDate()) });
+      const dots = cell.createDiv('ot-cal-dots');
+      if (daily.length) dots.createSpan('ot-cal-dot is-daily');
+      if (others.length) dots.createSpan('ot-cal-dot is-other');
+      if (d.getMonth() !== m - 1) cell.addClass('is-outside');
+      if (key === todayKey) cell.addClass('is-today');
+      if (key === this.calDay) cell.addClass('is-selected');
+      if (kids.length) cell.setAttr('aria-label', String(kids.length));
+      cell.addEventListener('click', () => {
+        this.calDay = key;
+        if (d.getMonth() !== m - 1) goMonth(d);
+        this.selectedId = null;
+        this.render();
+      });
+    }
+
+    // заметки выбранного дня: сначала ежедневная, потом остальные
+    if (this.calDay.slice(0, 7) !== this.calMonth) return;
+    const [yy, mm, dd] = this.calDay.split('-').map(Number);
+    const d = new Date(yy, mm - 1, dd);
+    const w = new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(d);
+    const kids = kidsOf(this.calDay);
+    const dayNode = tree.nodes.get('cal:' + this.calDay) || {
+      id: 'cal:' + this.calDay, isGroup: true, isCal: true, level: 'day', children: [],
+      name: new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long' }).format(d),
+      weekday: lang === 'ru' ? w.toLowerCase() : w,
+    };
+    this.renderDaySeparator(dayNode, this.listEl);
+    if (!kids.length) this.listEl.createDiv({ cls: 'ot-empty', text: t('noNotes') });
+  }
+
   // заметки, у которых в свойстве только месяц, — под своей перегородкой после дней
   renderNoDaySeparator(parentEl) {
     const sep = parentEl.createDiv('ot-day-sep');
     sep.createSpan('ot-day-line');
     sep.createSpan({ cls: 'ot-day-date', text: t('calNoDay') });
     sep.createSpan('ot-day-line');
-  }
-
-  updateHotkeyBadges() {
-    if (!this.listEl) return;
-    this.listEl.querySelectorAll('.ot-hotkey').forEach((b) => {
-      b.setText(this.plugin.hotkeyText(b.dataset.cmd));
-      b.toggleClass('is-empty', !b.textContent);
-    });
   }
 
   rowEl(id) {
@@ -981,6 +1095,16 @@ class OutlineTreeView extends ItemView {
       n = all.find(inZoom) || all[0];
     }
     if (!n) return;
+    if (this.calMode && this.calView === 'grid') {
+      // плитка: переходим к месяцу и дню заметки
+      const day = n.parent && n.parent.level === 'day' ? n.parent.id.slice(4) : null;
+      if (!day) return;
+      this.calDay = day;
+      this.calMonth = day.slice(0, 7);
+      this.render();
+      this.select(n.id, 'center');
+      return;
+    }
     // если заметка вне текущего погружения — выходим на верх
     if (this.zoomId) {
       let inside = false;
@@ -2221,7 +2345,8 @@ module.exports = class OutlineTreePlugin extends Plugin {
   }
 
   // Календарь: год › месяц › день, в дне — заметки, созданные (ctime) или изменённые (mtime) в этот день
-  buildCalendarTree(kind = 'ctime') {
+  // daily = true — только ежедневные заметки, по дате из их имени
+  buildCalendarTree(kind = 'ctime', daily = false) {
     const key = kind === 'mtime' ? 'mtime' : 'ctime';
     const root = { id: 'cal:/', isGroup: true, isCal: true, level: 'root', name: '', children: [], parent: null };
     const nodes = new Map([[root.id, root]]);
@@ -2238,9 +2363,12 @@ module.exports = class OutlineTreePlugin extends Plugin {
       nodes.set(id, n);
       return n;
     };
+    const cfg = this.dailyConfig();
     for (const f of this.app.vault.getFiles()) {
       if (!(this.settings.showAllFiles || f.extension === 'md')) continue;
-      const nd = this.noteDate(f, key);
+      // ежедневная заметка в календаре созданных стоит в дне из своего имени
+      const dd = this.dailyDate(f, cfg);
+      const nd = daily ? dd : (dd && key === 'ctime' ? dd : this.noteDate(f, key));
       if (!nd) continue;
       const d = new Date(nd.ts);
       const yn = group('cal:' + nd.y, root, 'year', String(nd.y), 'calendar', { sortKey: nd.y });
@@ -2251,6 +2379,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
       const host = dn || mn;
       const n = { id: host.id + '|' + idOf(f), fileId: idOf(f), af: f, children: [], parent: host, sortTs: nd.ts };
       if (nd.hasTime) n.time = nd.ts;
+      if (dd) n.isDaily = true;
       host.children.push(n);
       nodes.set(n.id, n);
       yn.count++; mn.count++; if (dn) dn.count++; root.count = (root.count || 0) + 1;
@@ -2265,6 +2394,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
       n.children.sort((a, b) => {
         if (a.isCal !== b.isCal) return a.isCal ? -1 : 1;
         if (a.isCal) return sign * (a.sortKey - b.sortKey);
+        if (!!a.isDaily !== !!b.isDaily) return a.isDaily ? -1 : 1; // ежедневная заметка — первой в дне
         const byName = collator.compare(displayName(a.af), displayName(b.af));
         if (kindS === 'name') return (dir === 'desc' ? -1 : 1) * byName;
         return sign * (a.sortTs - b.sortTs) || byName;
@@ -2278,6 +2408,30 @@ module.exports = class OutlineTreePlugin extends Plugin {
       p.recent = true;
     }
     return { root, nodes };
+  }
+
+  // настройки ежедневных заметок: из Periodic Notes, если он включён, иначе — из встроенного плагина Obsidian
+  dailyConfig() {
+    let src = null;
+    const pn = this.app.plugins && this.app.plugins.plugins && this.app.plugins.plugins['periodic-notes'];
+    if (pn && pn.settings && pn.settings.daily && pn.settings.daily.enabled) src = pn.settings.daily;
+    if (!src) {
+      const ip = this.app.internalPlugins;
+      const dn = ip && typeof ip.getPluginById === 'function' ? ip.getPluginById('daily-notes') : null;
+      src = (dn && dn.instance && dn.instance.options) || {};
+    }
+    const folder = String(src.folder || '').trim().replace(/^\/+|\/+$/g, '');
+    return { folder, format: String(src.format || '').trim() || 'YYYY-MM-DD' };
+  }
+
+  // дата ежедневной заметки по её имени (формат — последняя часть шаблона, например YYYY-MM-DD)
+  dailyDate(f, cfg) {
+    if (f.extension !== 'md' || typeof moment !== 'function') return null;
+    const { folder, format } = cfg || this.dailyConfig();
+    if (folder && !f.path.startsWith(folder + '/')) return null;
+    const m = moment(f.basename, format.split('/').pop(), true);
+    if (!m.isValid()) return null;
+    return { y: m.year(), m: m.month() + 1, d: m.date(), hasTime: false, ts: m.valueOf() };
   }
 
   // дата заметки для календаря: из свойства (created / modified), иначе — дата файла

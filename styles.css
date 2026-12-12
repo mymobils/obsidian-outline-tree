@@ -227,6 +227,15 @@ settings:
     default-light: '#222222'
     default-dark: '#ffffff'
   -
+    id: ot-cal-dot-color
+    title: Month grid — note dots
+    title.ru: Плитка — цвет точек под датой
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#5c5c5c'
+    default-dark: '#b3b3b3'
+  -
     id: ot-h-headings
     title: Heading ticks
     title.ru: Заголовки-засечки
@@ -719,8 +728,7 @@ settings:
 }
 
 .ot-row.has-sub .ot-toggle,
-.ot-row.has-sub .ot-icon,
-.ot-row.has-sub .ot-add {
+.ot-row.has-sub .ot-icon {
   margin-top: 1px;
 }
 
@@ -814,22 +822,6 @@ body.ot-desc-italic .ot-desc {
   min-width: 0;
 }
 
-.ot-hotkey {
-  flex: 0 0 auto;
-  padding: 0 5px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  font-family: var(--font-interface);
-  font-size: var(--font-ui-smaller);
-  line-height: 1.5;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.ot-hotkey.is-empty {
-  display: none;
-}
-
 /* ---------- иконки из Iconic / Iconize ---------- */
 .ot-icon.ot-colored {
   color: var(--ot-icon-color);
@@ -848,6 +840,40 @@ body.ot-desc-italic .ot-desc {
 .ot-icon.ot-custom-icon.has-hidden {
   border-radius: 50%;
   background-color: var(--background-modifier-border);
+}
+
+/* ---------- кнопки «булавка» и «+»: поверх строки на уровне названия ----------
+   Место под них освобождается только в строке названия, поэтому описание,
+   превью и теги под названием занимают всю ширину. */
+.ot-actions {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+}
+
+.ot-row.has-sub .ot-actions {
+  top: 3px;
+  transform: none;
+}
+
+.ot-row[data-actions="1"]:hover .ot-title-line {
+  padding-right: 20px;
+}
+
+.ot-row[data-actions="2"]:hover .ot-title-line,
+.ot-row.is-pinned .ot-title-line {
+  padding-right: 40px;
+}
+
+body.ot-always-show-add .ot-row[data-actions="1"] .ot-title-line {
+  padding-right: 20px;
+}
+
+body.ot-always-show-add .ot-row[data-actions="2"] .ot-title-line {
+  padding-right: 40px;
 }
 
 /* ---------- закреплённые заметки ---------- */
@@ -999,4 +1025,151 @@ body.ot-always-show-add .ot-pin.clickable-icon {
   min-width: 12px;
   height: 0;
   border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* ---------- календарь: «список | плитка» в шапке справа от кнопки календаря ---------- */
+.ot-cal-switch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+  padding: 2px;
+  border-radius: var(--radius-m, 6px);
+  background-color: var(--background-modifier-hover);
+}
+
+.ot-cal-switch.ot-hidden {
+  display: none;
+}
+
+.ot-cal-switch-btn.is-active {
+  color: var(--text-normal);
+  background-color: var(--background-primary);
+}
+
+/* ---------- календарь плиткой ---------- */
+.ot-cal-grid-wrap {
+  padding: 2px 2px 4px;
+}
+
+.ot-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 2px 8px 4px;
+}
+
+.ot-cal-title {
+  font-size: var(--font-ui-large, 18px);
+  font-weight: var(--font-medium, 500);
+  color: var(--text-normal);
+}
+
+.ot-cal-navbox {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ot-cal-nav svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ot-cal-today {
+  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  cursor: var(--cursor);
+}
+
+.ot-cal-today:hover {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+
+.ot-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 2px;
+}
+
+.ot-cal-wd {
+  padding-bottom: 6px;
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.05em;
+  color: var(--text-faint);
+}
+
+.ot-cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 0 4px;
+  border-radius: var(--radius-m, 6px);
+  cursor: var(--cursor);
+}
+
+.ot-cal-cell:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.ot-cal-cell.is-selected {
+  background-color: var(--background-modifier-hover);
+}
+
+.ot-cal-num {
+  font-size: var(--font-ui-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--text-normal);
+}
+
+.ot-cal-cell.is-outside .ot-cal-num {
+  color: var(--text-faint);
+}
+
+.ot-cal-cell.is-today .ot-cal-num {
+  font-weight: var(--font-bold, 700);
+  color: var(--text-accent);
+}
+
+/* точки под числом: закрашенная — ежедневная заметка, колечко — другие заметки */
+.ot-cal-dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  margin-top: 3px;
+}
+
+.ot-cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  color: var(--ot-cal-dot-color, var(--text-muted));
+}
+
+.ot-cal-dot.is-daily {
+  background-color: currentColor;
+}
+
+.ot-cal-dot.is-other {
+  border: 1.5px solid currentColor;
+}
+
+.ot-cal-cell.is-today .ot-cal-dot {
+  color: var(--text-accent);
+}
+
+.ot-cal-cell.is-outside .ot-cal-dot {
+  opacity: 0.5;
+}
+
+.ot-cal-grid-mode .ot-day-sep {
+  margin-top: 12px;
 }

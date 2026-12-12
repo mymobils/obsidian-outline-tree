@@ -39,10 +39,10 @@ These are ordinary Obsidian links. They show up in backlinks and the graph, and 
 - **Parent chain above the note.** An open sub-note shows a “Parent › Sub-note” line above its text; click a parent to open it.
 - **Heading ticks.** The open note's headings appear under it in the tree as small ticks. Click one to jump to that heading.
 - **Subtitles.** Optionally show a description (from the `description` property), the beginning of the text, and tags under each note, separately or together.
-- **Hotkeys for branches.** Right-click a folder or note → “Assign hotkey…”. The Hotkeys settings open on its “Go to: …” command; press a key combination, and from then on it zooms the tree straight into that branch (a note also opens). The hotkey is shown next to the item in the tree. Any number of branches.
+- **Hotkeys for branches.** Right-click a folder or note → “Assign hotkey…”. The Hotkeys settings open on its “Go to: …” command; press a key combination, and from then on it zooms the tree straight into that branch (a note also opens). The assigned hotkey is shown in the item's context menu and in the plugin settings. Any number of branches.
 - **Three views.** Three buttons at the top right switch the panel between notes and folders, tags and the calendar.
 - **Auto-reveal.** The toggle at the top makes the tree follow the open note: its folders expand and the tree scrolls to it.
-- **Calendar.** Year › month, and inside a month the notes grouped by day under date separators, with the time on the right. Click the calendar button again to see modified notes instead: the icon changes to a calendar with a pencil. Dates come from the `created` and `modified` properties (`2026-12-12`, `2026-12-12T14:30`, `[[2026-12-12]]` or just `2026-12`); notes without them are placed by the file’s date. The property names are set in the settings.
+- **Calendar.** Year › month, and inside a month the notes grouped by day under date separators, with the time on the right. Or as a month grid (the switch is next to the calendar button): a filled dot under a date marks a daily note, a ring marks other notes; click a day to see them. The daily note always comes first in its day. Click the calendar button again to see modified notes instead: the icon changes to a calendar with a pencil. Dates come from the `created` and `modified` properties (`2026-12-12`, `2026-12-12T14:30`, `[[2026-12-12]]` or just `2026-12`); notes without them are placed by the file’s date. The property names are set in the settings.
 - **Tag tree.** In the tags view, nested tags (`#project/book`) are branches, and notes with a tag sit under it; a sub-note whose parent has the same tag stays under its parent. Tags can be expanded, zoomed into and searched with “Show current note”.
 - **Sorting.** The sort button at the top switches between manual order, name and modified or created date. Your manual order is kept while another sort is selected and comes back when you switch to manual.
 - **Pinned notes.** Click the pin next to the “+” button (or use the context menu) to keep a note at the top of its own folder.
@@ -105,12 +105,12 @@ MIT
 - показывать под названием описание, начало текста и теги;
 - три вида вверху справа: заметки и папки, теги, календарь;
 - переключатель «Автоматически показывать текущую заметку»: дерево само раскрывается и прокручивается к открытой заметке;
-- календарь: год › месяц, внутри месяца заметки по дням под перегородками с датой, справа время; повторное нажатие показывает изменённые заметки, значок меняется на календарь с карандашом; даты берутся из свойств `created` и `modified`, у заметок без них — дата файла;
+- календарь: год › месяц, внутри месяца заметки по дням под перегородками с датой, справа время; или плиткой (переключатель справа от кнопки календаря) — месяц сеткой, под датой закрашенная точка — ежедневная заметка, колечко — другие заметки; ежедневная заметка в дне всегда первая; повторное нажатие показывает изменённые заметки, значок меняется на календарь с карандашом; даты берутся из свойств `created` и `modified`, у заметок без них — дата файла;
 - показывать дерево тегов: вложенные теги — ветки, под тегом его заметки, подзаметки остаются под родителем;
 - сортировать вручную, по имени или по дате изменения и создания (кнопка вверху); ручной порядок сохраняется, пока выбрана другая сортировка;
 - закреплять заметку булавкой рядом с «+»: она встаёт наверх своей папки;
 - показывать иконки и цвета из плагинов Iconic и Iconize (назначаются через их пункт «Change icon» в меню правой кнопки прямо в дереве);
-- назначать горячие клавиши папкам и заметкам: правой кнопкой → «Назначить горячую клавишу…», по сочетанию дерево сразу погружается в эту ветку, а сочетание видно рядом с названием;
+- назначать горячие клавиши папкам и заметкам: правой кнопкой → «Назначить горячую клавишу…», по сочетанию дерево сразу погружается в эту ветку; сочетание видно в контекстном меню и в настройках плагина;
 - управлять с клавиатуры: `Tab` / `Shift+Tab`, `Alt+↑/↓`, `Alt+→/←`, `Enter`, `F2`;
 - настраивать оформление через плагин Style Settings.
 

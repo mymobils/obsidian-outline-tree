@@ -2,6 +2,18 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.8.0 — 2026-12-12
+
+- The calendar can be shown as a list or as a month grid. When the Calendar view is on, a **List | Month grid** switch appears in the toolbar right next to the calendar button.
+- Month grid: “Dec 2026” with ‹ Today › on the right, and six weeks of days, days of the neighbouring months dimmed. Under a date, a filled dot means there is a daily note and a ring means other notes from that day. Today is in the accent color. Click a day to see its notes below the grid.
+- Daily notes are recognized using the folder and format of Obsidian's Daily notes plugin, or of Periodic Notes if it is enabled. In the calendar of created notes a daily note sits on the day from its name, and in every day it comes first, both in the list and in the grid.
+- “Show current note” and auto-reveal jump to the note's month and day in the grid.
+- The dot color can be changed in Style Settings → Outline Tree → Calendar.
+- The pin and “+” buttons no longer take a column of their own: they float at the title line, so the description, preview and tags under a note use the full width of the panel.
+- Hotkeys assigned to branches are no longer shown next to items in the tree. They are still shown in the context menu and in the plugin settings.
+
+**По-русски:** календарь можно смотреть списком или плиткой — переключатель появляется в шапке справа от кнопки календаря. Плитка — месяц сеткой из шести недель: под датой закрашенная точка — есть ежедневная заметка, колечко — есть другие заметки; сегодня выделено цветом акцента; клик по дню показывает его заметки ниже. Ежедневная заметка всегда стоит в своём дне первой. Описание, превью и теги под заметкой теперь занимают всю ширину панели — кнопки булавки и «+» больше не отнимают у них колонку. Горячие клавиши в дереве больше не показываются.
+
 ## 1.7.2 — 2026-12-12
 
 - In the tags view, a tag that has nested tags gets a double tag icon, so parent tags stand out from plain ones. An icon set in Iconic still takes priority.
