@@ -885,7 +885,9 @@ class OutlineTreeView extends ItemView {
       row.addClass('ot-tag-colored');
       setCssVar(row, '--ot-icon-color', this.plugin.cssColor(custom.color));
     }
-    if (!(custom && custom.icon && this.plugin.renderPluginIcon(icon, custom))) setIcon(icon, node.icon || 'tag');
+    // тег с подтегами — двойной значок, обычный тег — одинарный
+    const fallback = node.icon || (node.children.some((c) => c.isTag) ? 'tags' : 'tag');
+    if (!(custom && custom.icon && this.plugin.renderPluginIcon(icon, custom))) setIcon(icon, fallback);
     const text = row.createDiv('ot-text');
     const line = text.createDiv('ot-title-line');
     line.createDiv({ cls: 'ot-title', text: node.name });

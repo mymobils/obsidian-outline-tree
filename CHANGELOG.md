@@ -2,6 +2,12 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.7.2 — 2026-12-12
+
+- In the tags view, a tag that has nested tags gets a double tag icon, so parent tags stand out from plain ones. An icon set in Iconic still takes priority.
+
+**По-русски:** в дереве тегов у тега с подтегами теперь двойной значок, у обычного — одинарный. Значок из Iconic по-прежнему важнее.
+
 ## 1.7.1 — 2026-12-12
 
 - The calendar takes dates from note properties: `created` for created notes and `modified` for modified ones. Supported values: `2026-12-12`, `2026-12-12T14:30`, `12.12.2026`, a link to a daily note like `[[2026-12-12]]`, and a month only, `2026-12` (such a note sits right in the month).
