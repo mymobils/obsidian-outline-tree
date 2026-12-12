@@ -2,6 +2,17 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.7.0 — 2026-12-12
+
+- Three view buttons at the top: **Notes** (folders and notes), **Tags** and **Calendar**. Each button opens its own view; pressing the active one again doesn't switch back.
+- New calendar view: year › month › day, and under each day the notes created on that day, with the time on the right. Counts are shown for every year, month and day.
+- Press the calendar button again to switch between created and modified notes. The icon shows which one is on: a plain calendar for created, a calendar with a pencil for modified.
+- The latest year, month and day are open by default. Days can be zoomed into, and “Show current note” finds the note in the calendar.
+- Newest first by default; the ascending date sort shows the oldest first, and name sort orders the notes within a day.
+- Each view remembers its own zoom.
+
+**По-русски:** вверху три кнопки — «Заметки», «Теги», «Календарь». Календарь показывает год › месяц › день и заметки, созданные в этот день, со временем справа. Повторное нажатие на календарь переключает на изменённые заметки, значок меняется на календарь с карандашом.
+
 ## 1.6.4 — 2026-12-11
 
 - The selected row no longer gets an accent-colored frame. It gets a soft background, the same as on hover, so keyboard navigation stays visible.

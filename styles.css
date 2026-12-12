@@ -900,3 +900,42 @@ body.ot-always-show-add .ot-pin.clickable-icon {
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
 }
+
+/* ---------- три вида вверху: заметки, теги, календарь ---------- */
+.ot-view .nav-action-button.ot-mode-btn.is-active {
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
+}
+
+.ot-header-sep {
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background-color: var(--background-modifier-border);
+}
+
+/* ---------- календарь ---------- */
+.ot-weekday {
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.ot-zoom-title .ot-weekday {
+  margin-left: 6px;
+  font-weight: normal;
+}
+
+.ot-row.ot-cal-year .ot-title {
+  font-weight: var(--font-semibold);
+}
+
+.ot-time {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}

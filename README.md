@@ -40,7 +40,9 @@ These are ordinary Obsidian links. They show up in backlinks and the graph, and 
 - **Heading ticks.** The open note's headings appear under it in the tree as small ticks. Click one to jump to that heading.
 - **Subtitles.** Optionally show a description (from the `description` property), the beginning of the text, and tags under each note, separately or together.
 - **Hotkeys for branches.** Right-click a folder or note → “Assign hotkey…”. The Hotkeys settings open on its “Go to: …” command; press a key combination, and from then on it zooms the tree straight into that branch (a note also opens). The hotkey is shown next to the item in the tree. Any number of branches.
-- **Tag tree.** The tag button at the top switches the panel to tags. Nested tags (`#project/book`) are branches, and notes with a tag sit under it; a sub-note whose parent has the same tag stays under its parent. Tags can be expanded, zoomed into and searched with “Show current note”.
+- **Three views.** Three buttons at the top switch the panel between notes and folders, tags and the calendar.
+- **Calendar.** Year › month › day, with the notes created on that day under it and the time on the right. Click the calendar button again to see modified notes instead: the icon changes to a calendar with a pencil.
+- **Tag tree.** In the tags view, nested tags (`#project/book`) are branches, and notes with a tag sit under it; a sub-note whose parent has the same tag stays under its parent. Tags can be expanded, zoomed into and searched with “Show current note”.
 - **Sorting.** The sort button at the top switches between manual order, name and modified or created date. Your manual order is kept while another sort is selected and comes back when you switch to manual.
 - **Pinned notes.** Click the pin next to the “+” button (or use the context menu) to keep a note at the top of its own folder.
 - **Folders as branches.** Folders can be shown with a bullet, like notes.
@@ -100,7 +102,9 @@ MIT
 - показывать цепочку родителей над открытой подзаметкой;
 - показывать заголовки открытой заметки в дереве как засечки, с переходом по клику;
 - показывать под названием описание, начало текста и теги;
-- показывать дерево тегов (кнопка вверху): вложенные теги — ветки, под тегом его заметки, подзаметки остаются под родителем;
+- три вида вверху: заметки и папки, теги, календарь;
+- календарь: год › месяц › день, под днём заметки, созданные в этот день, справа время; повторное нажатие показывает изменённые заметки, значок меняется на календарь с карандашом;
+- показывать дерево тегов: вложенные теги — ветки, под тегом его заметки, подзаметки остаются под родителем;
 - сортировать вручную, по имени или по дате изменения и создания (кнопка вверху); ручной порядок сохраняется, пока выбрана другая сортировка;
 - закреплять заметку булавкой рядом с «+»: она встаёт наверх своей папки;
 - показывать иконки и цвета из плагинов Iconic и Iconize (назначаются через их пункт «Change icon» в меню правой кнопки прямо в дереве);
