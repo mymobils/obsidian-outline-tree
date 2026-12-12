@@ -6,6 +6,10 @@ The interface is available in English and Russian and follows Obsidian's languag
 
 *Русская версия ниже.*
 
+![Outline Tree: notes, tags and the month calendar](https://raw.githubusercontent.com/mymobils/obsidian-outline-tree/main/images/overview.png)
+
+![Zoom into a note with breadcrumbs, and the calendar as a list](https://raw.githubusercontent.com/mymobils/obsidian-outline-tree/main/images/zoom-calendar.png)
+
 ## How sub-notes work
 
 A sub-note stores a link to its parent in its properties (frontmatter), and the parent keeps a list of its sub-notes:
@@ -93,6 +97,8 @@ MIT
 # Outline Tree — по-русски
 
 Боковая панель для Obsidian, где папки и заметки показаны как иерархический список-аутлайн, как в Workflowy или Logseq, только из настоящих файлов. Интерфейс на русском и английском, язык выбирается по языку Obsidian или в настройках плагина.
+
+![Outline Tree: заметки, теги и календарь на месяц](https://raw.githubusercontent.com/mymobils/obsidian-outline-tree/main/images/overview.png)
 
 **Подзаметки.** У подзаметки в свойстве `parent` записана ссылка на родителя, а у родителя в свойстве `children` — список подзаметок в порядке дерева. Это обычные ссылки Obsidian: они видны в обратных ссылках и в графе и не пропадут, даже если плагин отключить.
 
