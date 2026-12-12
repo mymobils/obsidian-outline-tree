@@ -158,6 +158,9 @@ const STRINGS = {
 
     cmdOpen: 'Open outline tree',
     cmdReveal: 'Reveal current note in tree',
+    cmdShowNotes: 'Show notes and folders',
+    cmdShowTags: 'Show tags',
+    cmdShowCalendar: 'Show calendar',
     cmdZoomIn: 'Zoom into current note',
     cmdZoomOut: 'Tree: up one level',
     cmdZoomHome: 'Tree: show whole vault',
@@ -303,6 +306,9 @@ const STRINGS = {
 
     cmdOpen: 'Открыть дерево заметок',
     cmdReveal: 'Показать текущую заметку в дереве',
+    cmdShowNotes: 'Показать заметки и папки',
+    cmdShowTags: 'Показать теги',
+    cmdShowCalendar: 'Показать календарь',
     cmdZoomIn: 'Погрузиться в текущую заметку',
     cmdZoomOut: 'Дерево: на уровень выше',
     cmdZoomHome: 'Дерево: показать всё хранилище',
@@ -1697,6 +1703,16 @@ module.exports = class OutlineTreePlugin extends Plugin {
       return true;
     };
     this.addCommand({ id: 'open', name: t('cmdOpen'), callback: () => this.activateView() });
+    // переключение вида, как кнопки в шапке; календарь второй раз — созданные ⇄ изменённые
+    for (const [id, mode, name] of [['show-notes', 'tree', 'cmdShowNotes'], ['show-tags', 'tags', 'cmdShowTags'], ['show-calendar', 'calendar', 'cmdShowCalendar']]) {
+      this.addCommand({
+        id, name: t(name),
+        callback: async () => {
+          const leaf = await this.activateView();
+          if (leaf.view instanceof OutlineTreeView) leaf.view.setMode(mode);
+        },
+      });
+    }
     for (const j of this.jumps) this.registerJumpCommand(j);
     this.addCommand({
       id: 'toggle-pin', name: t('cmdTogglePin'),

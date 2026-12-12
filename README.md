@@ -60,7 +60,7 @@ These are ordinary Obsidian links. They show up in backlinks and the graph, and 
   - `←/→`: collapse or expand;
   - `Enter`: open;
   - `F2`: rename.
-- **Commands** for the open note: new sub-note, “Make current note a sub-note of…” (with search), move up one level, move up and down, zoom in. You can assign hotkeys to any of them.
+- **Commands** for the open note: new sub-note, “Make current note a sub-note of…” (with search), move up one level, move up and down, zoom in; and switching between notes, tags and the calendar. You can assign hotkeys to any of them.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
@@ -117,6 +117,7 @@ MIT
 - закреплять заметку булавкой рядом с «+»: она встаёт наверх своей папки;
 - показывать иконки и цвета из плагинов Iconic и Iconize (назначаются через их пункт «Change icon» в меню правой кнопки прямо в дереве);
 - назначать горячие клавиши папкам и заметкам: правой кнопкой → «Назначить горячую клавишу…», по сочетанию дерево сразу погружается в эту ветку; сочетание видно в контекстном меню и в настройках плагина;
+- переключать вид на заметки, теги или календарь горячими клавишами: команды «Показать заметки и папки», «Показать теги», «Показать календарь»;
 - управлять с клавиатуры: `Tab` / `Shift+Tab`, `Alt+↑/↓`, `Alt+→/←`, `Enter`, `F2`;
 - настраивать оформление через плагин Style Settings.
 

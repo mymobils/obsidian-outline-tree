@@ -2,6 +2,12 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.8.1 — 2026-12-12
+
+- Commands **Show notes and folders**, **Show tags** and **Show calendar**, so you can switch views with hotkeys (Settings → Hotkeys, search “Outline Tree”). Running “Show calendar” again switches between creation and modification dates, like the calendar button.
+
+*По-русски:* команды «Показать заметки и папки», «Показать теги» и «Показать календарь» — на них можно назначить горячие клавиши. Повторный вызов календаря переключает дату создания и изменения.
+
 ## 1.8.0 — 2026-12-12
 
 - The calendar can be shown as a list or as a month grid. When the Calendar view is on, a **List | Month grid** switch appears in the toolbar right next to the calendar button.

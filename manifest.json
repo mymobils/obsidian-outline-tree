@@ -1,7 +1,7 @@
 {
   "id": "outline-tree",
   "name": "Outline Tree",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "minAppVersion": "1.4.0",
   "description": "Browse folders and notes as a collapsible outline: drag to reorder, nest notes as sub-notes linked by a parent property, zoom into branches, and jump to headings.",
   "author": "Anton Maslak",
