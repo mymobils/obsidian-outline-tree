@@ -201,6 +201,32 @@ settings:
     default-light: '#7c3aed1a'
     default-dark: '#a78bfa26'
   -
+    id: ot-h-calendar
+    title: Calendar
+    title.ru: Календарь
+    type: heading
+    level: 2
+    collapsed: true
+  -
+    id: ot-day-size
+    title: Day separator font size
+    title.ru: Размер даты в перегородке дня
+    type: variable-number-slider
+    default: 13
+    min: 10
+    max: 18
+    step: 1
+    format: px
+  -
+    id: ot-day-color
+    title: Day separator date color
+    title.ru: Цвет даты в перегородке дня
+    type: variable-themed-color
+    format: hex
+    opacity: true
+    default-light: '#222222'
+    default-dark: '#ffffff'
+  -
     id: ot-h-headings
     title: Heading ticks
     title.ru: Заголовки-засечки
@@ -938,4 +964,39 @@ body.ot-always-show-add .ot-pin.clickable-icon {
   font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
   color: var(--text-faint);
+}
+
+.ot-view .nav-action-button.ot-hidden {
+  display: none;
+}
+
+/* день календаря — перегородка с датой внутри месяца */
+.ot-day-sep {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 2px;
+  padding: 0 4px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.ot-day-sep:first-child {
+  margin-top: 3px;
+}
+
+/* дата — цветом основного текста (в тёмной теме почти белая) и чуть крупнее */
+.ot-day-date {
+  flex: 0 0 auto;
+  font-size: var(--ot-day-size, 13px);
+  font-weight: var(--font-semibold);
+  color: var(--ot-day-color, var(--text-normal));
+}
+
+.ot-day-line {
+  flex: 1 1 0;
+  min-width: 12px;
+  height: 0;
+  border-bottom: 1px solid var(--background-modifier-border);
 }

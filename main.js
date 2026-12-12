@@ -25,6 +25,10 @@ const DEFAULT_SETTINGS = {
   previewLength: 120,       // сколько символов текста показывать в превью
   sortMode: 'manual',      // manual | name-asc | name-desc | mtime-desc | mtime-asc | ctime-desc | ctime-asc
   foldersAsBranches: false, // папки выглядят как ветки аутлайна (точка вместо значка)
+  calCreatedKey: 'created',  // календарь: свойство с датой создания (пусто — дата файла)
+  calModifiedKey: 'modified', // календарь: свойство с датой изменения
+  calFileDates: true,       // заметки без свойства ставить по дате файла
+  autoReveal: false,        // дерево само показывает открытую заметку
 };
 
 const idOf = (af) => (af instanceof TFolder ? 'folder:' : 'file:') + af.path;
@@ -71,6 +75,7 @@ const STRINGS = {
     modeCalCreated: 'Calendar: by creation date (click again — by modification)',
     modeCalModified: 'Calendar: by modification date (click again — by creation)',
     calAll: 'Whole calendar',
+    calNoDay: 'No day',
     noNotes: 'No notes',
     noTags: 'No tags in the vault',
     allTags: 'All tags',
@@ -85,6 +90,7 @@ const STRINGS = {
     sortManualOnly: 'Order can be changed only with manual sorting. Your manual order is kept.',
     newFolder: 'New folder',
     revealActive: 'Show current note',
+    autoReveal: 'Automatically show the current note',
     collapseAll: 'Collapse all',
     emptyVault: 'Nothing here yet. Click “New note”.',
     emptyBranch: 'Empty. Click “+” to add a note.',
@@ -123,6 +129,13 @@ const STRINGS = {
     subPreviewIfNoDesc: 'So that a note with a description doesn’t get two lines of text.',
     subTags: 'Tags',
     subTagsDesc: 'The note’s tags as small pills.',
+    hCalendar: 'Calendar',
+    setCalCreatedKey: 'Created date property',
+    setCalCreatedKeyDesc: 'The calendar of created notes takes the date from this property, for example created: 2026-12-12. Leave empty to use the file’s date.',
+    setCalModifiedKey: 'Modified date property',
+    setCalModifiedKeyDesc: 'The same for modified notes, for example modified: 2026-12-12.',
+    setCalFileDates: 'Notes without the property',
+    setCalFileDatesDesc: 'Place them by the file’s date. When off, such notes are not shown in the calendar.',
     setDescKey: 'Description property',
     setDescKeyDesc: 'Which property holds the note’s description.',
     setPreviewLen: 'Preview length',
@@ -201,6 +214,7 @@ const STRINGS = {
     modeCalCreated: 'Календарь: по дате создания (ещё раз — по изменению)',
     modeCalModified: 'Календарь: по дате изменения (ещё раз — по созданию)',
     calAll: 'Весь календарь',
+    calNoDay: 'Без числа',
     noNotes: 'Нет заметок',
     noTags: 'В хранилище нет тегов',
     allTags: 'Все теги',
@@ -215,6 +229,7 @@ const STRINGS = {
     sortManualOnly: 'Менять порядок можно только при ручной сортировке. Ручной порядок сохранён.',
     newFolder: 'Новая папка',
     revealActive: 'Показать текущую заметку',
+    autoReveal: 'Автоматически показывать текущую заметку',
     collapseAll: 'Свернуть всё',
     emptyVault: 'Здесь пока пусто. Нажмите «Новая заметка».',
     emptyBranch: 'Пока пусто. Нажмите «+», чтобы добавить.',
@@ -253,6 +268,13 @@ const STRINGS = {
     subPreviewIfNoDesc: 'Чтобы под заметкой с описанием не было двух строк текста.',
     subTags: 'Теги',
     subTagsDesc: 'Теги заметки маленькими плашками.',
+    hCalendar: 'Календарь',
+    setCalCreatedKey: 'Свойство с датой создания',
+    setCalCreatedKeyDesc: 'Календарь созданных заметок берёт дату из этого свойства, например created: 2026-12-12. Пусто — дата файла.',
+    setCalModifiedKey: 'Свойство с датой изменения',
+    setCalModifiedKeyDesc: 'То же для изменённых заметок, например modified: 2026-12-12.',
+    setCalFileDates: 'Заметки без свойства',
+    setCalFileDatesDesc: 'Ставить их по дате файла. Если выключено, такие заметки в календаре не показываются.',
     setDescKey: 'Свойство с описанием',
     setDescKeyDesc: 'Из какого свойства брать описание заметки.',
     setPreviewLen: 'Длина превью',
@@ -353,6 +375,26 @@ function nodeName(n) {
 }
 
 const pad2 = (n) => (n < 10 ? '0' : '') + n;
+
+// дата из свойства: 2026-12-12, 2026-12-12T14:30, 2026-12 (только месяц), [[2026-12-12]], 12.12.2026
+function parseDateProp(v) {
+  if (Array.isArray(v)) v = v[0];
+  if (v instanceof Date && !isNaN(v)) v = v.toISOString();
+  if (typeof v === 'number' && v > 1e11) {
+    const x = new Date(v);
+    return { y: x.getFullYear(), m: x.getMonth() + 1, d: x.getDate(), hasTime: true, ts: v };
+  }
+  if (typeof v !== 'string') return null;
+  const str = v.replace(/\|[^\]]*\]\]/, ']]');
+  let y, m, d = null, h = null, mi = null, r;
+  if ((r = str.match(/(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(?:[T ](\d{1,2}):(\d{2}))?/))) {
+    y = +r[1]; m = +r[2]; if (r[3]) d = +r[3]; if (r[4]) { h = +r[4]; mi = +r[5]; }
+  } else if ((r = str.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})(?:[ ,]+(\d{1,2}):(\d{2}))?/))) {
+    y = +r[3]; m = +r[2]; d = +r[1]; if (r[4]) { h = +r[4]; mi = +r[5]; }
+  } else return null;
+  if (m < 1 || m > 12 || (d !== null && (d < 1 || d > 31)) || (h !== null && (h > 23 || mi > 59))) return null;
+  return { y, m, d, hasTime: h !== null, ts: new Date(y, m - 1, d || 1, h || 0, mi || 0).getTime() };
+}
 
 function formatTime(ts) {
   const d = new Date(ts);
@@ -513,6 +555,7 @@ class OutlineTreeView extends ItemView {
   }
 
   updateModeButton() {
+    for (const b of this.createButtons || []) b.toggleClass('ot-hidden', this.groupMode);
     const bs = this.modeButtons;
     if (!bs || !bs.tree) return;
     for (const m in bs) bs[m].toggleClass('is-active', m === this.mode);
@@ -577,23 +620,25 @@ class OutlineTreeView extends ItemView {
 
     const header = el.createDiv('nav-header');
     const btns = header.createDiv('nav-buttons-container');
-    // три вида: заметки, теги, календарь (повторное нажатие на календарь — созданные ⇄ изменённые)
+    // создавать заметки и папки можно только в виде «Заметки» — в тегах и календаре кнопки спрятаны
+    this.createButtons = [
+      this.headerButton(btns, 'file-plus', t('newNote'), () => this.newNoteFromSelection()),
+      this.headerButton(btns, 'folder-plus', t('newFolder'), () => this.newFolderFromSelection()),
+    ];
+    this.sortButton = this.headerButton(btns, 'arrow-up-narrow-wide', '', (e) => this.showSortMenu(e));
+    this.updateSortButton();
+    // переключатель, как в проводнике Obsidian: открыл заметку — дерево само к ней прокручивается
+    this.autoRevealButton = this.headerButton(btns, 'gallery-vertical', t('autoReveal'), () => this.plugin.toggleAutoReveal());
+    this.updateAutoRevealButton();
+    this.headerButton(btns, 'chevrons-down-up', t('collapseAll'), () => this.plugin.collapseAll());
+    // справа — три вида: заметки, теги, календарь (повторное нажатие на календарь — созданные ⇄ изменённые)
+    btns.createDiv('ot-header-sep');
     const mb = this.modeButtons;
     mb.tree = this.headerButton(btns, 'list-tree', t('modeNotes'), () => this.setMode('tree'));
     mb.tags = this.headerButton(btns, 'tags', t('modeTags'), () => this.setMode('tags'));
     mb.calendar = this.headerButton(btns, 'calendar', '', () => this.setMode('calendar'));
     for (const m in mb) mb[m].addClass('ot-mode-btn');
-    btns.createDiv('ot-header-sep');
     this.updateModeButton();
-    this.headerButton(btns, 'file-plus', t('newNote'), () => this.newNoteFromSelection());
-    this.headerButton(btns, 'folder-plus', t('newFolder'), () => this.newFolderFromSelection());
-    this.sortButton = this.headerButton(btns, 'arrow-up-narrow-wide', '', (e) => this.showSortMenu(e));
-    this.updateSortButton();
-    this.headerButton(btns, 'crosshair', t('revealActive'), () => {
-      const f = this.app.workspace.getActiveFile();
-      if (f) this.reveal(f);
-    });
-    this.headerButton(btns, 'chevrons-down-up', t('collapseAll'), () => this.plugin.collapseAll());
 
     this.zoomEl = el.createDiv('ot-zoom');
     this.listEl = el.createDiv({ cls: 'ot-list', attr: { tabindex: '0' } });
@@ -608,6 +653,10 @@ class OutlineTreeView extends ItemView {
     setIcon(b, icon);
     b.addEventListener('click', cb);
     return b;
+  }
+
+  updateAutoRevealButton() {
+    if (this.autoRevealButton) this.autoRevealButton.toggleClass('is-active', !!this.plugin.settings.autoReveal);
   }
 
   updateSortButton() {
@@ -659,7 +708,8 @@ class OutlineTreeView extends ItemView {
         text: base === tree.root ? (this.tagMode ? t('noTags') : this.calMode ? t('noNotes') : t('emptyVault')) : t('emptyBranch'),
       });
     }
-    for (const n of base.children) this.renderNode(n, this.listEl);
+    if (base.isGroup) this.renderGroupChildren(base, this.listEl);
+    else for (const n of base.children) this.renderNode(n, this.listEl);
     this.listEl.scrollTop = scroll;
   }
 
@@ -724,6 +774,7 @@ class OutlineTreeView extends ItemView {
   }
 
   renderNode(node, parentEl) {
+    if (node.isCal && node.level === 'day') return this.renderDaySeparator(node, parentEl);
     const item = parentEl.createDiv('ot-item');
     const row = item.createDiv('ot-row');
     // в дереве тегов одна заметка может стоять под несколькими тегами:
@@ -844,8 +895,36 @@ class OutlineTreeView extends ItemView {
     this.visible.push(node);
     if (open) {
       const kids = item.createDiv('ot-children');
-      for (const c of node.children) this.renderNode(c, kids);
+      this.renderGroupChildren(node, kids);
     }
+  }
+
+  renderGroupChildren(node, el) {
+    let sepDone = false;
+    for (const c of node.children) {
+      if (node.level === 'month' && !c.isCal && !sepDone) { this.renderNoDaySeparator(el); sepDone = true; }
+      this.renderNode(c, el);
+    }
+  }
+
+  // день в календаре — не ветка, а перегородка с датой; заметки дня идут сразу под ней
+  renderDaySeparator(node, parentEl) {
+    // ──── 12 декабря сб ────
+    const sep = parentEl.createDiv('ot-day-sep');
+    sep.dataset.id = node.id;
+    sep.createSpan('ot-day-line');
+    sep.createSpan({ cls: 'ot-day-date', text: node.name });
+    if (node.weekday) sep.createSpan({ cls: 'ot-weekday', text: node.weekday });
+    sep.createSpan('ot-day-line');
+    for (const c of node.children) this.renderNode(c, parentEl);
+  }
+
+  // заметки, у которых в свойстве только месяц, — под своей перегородкой после дней
+  renderNoDaySeparator(parentEl) {
+    const sep = parentEl.createDiv('ot-day-sep');
+    sep.createSpan('ot-day-line');
+    sep.createSpan({ cls: 'ot-day-date', text: t('calNoDay') });
+    sep.createSpan('ot-day-line');
   }
 
   updateHotkeyBadges() {
@@ -880,7 +959,17 @@ class OutlineTreeView extends ItemView {
     }
   }
 
-  reveal(file) {
+  // auto — вызов при открытии заметки: если её строка уже видна на экране, только выделяем, ничего не двигая
+  reveal(file, auto = false) {
+    if (auto && this.listEl) {
+      const fid = idOf(file);
+      const box = this.listEl.getBoundingClientRect();
+      const shown = Array.from(this.listEl.querySelectorAll(`.ot-row[data-fid="${CSS.escape(fid)}"]`)).find((r) => {
+        const b = r.getBoundingClientRect();
+        return b.height > 0 && b.top >= box.top && b.bottom <= box.bottom;
+      });
+      if (shown) { this.select(shown.dataset.id); return; }
+    }
     const tree = this.currentTree();
     let n = tree.nodes.get(idOf(file));
     if (this.groupMode) {
@@ -1093,12 +1182,16 @@ class OutlineTreeView extends ItemView {
         case 'ArrowRight':
           e.preventDefault();
           if (node.children.length && !p.isExpanded(node)) p.setExpanded(node, true);
-          else if (node.children.length) this.select(node.children[0].id, true);
+          else if (node.children.length && this.visible[i + 1]) this.select(this.visible[i + 1].id, true);
           break;
         case 'ArrowLeft':
           e.preventDefault();
           if (node.children.length && p.isExpanded(node)) p.setExpanded(node, false);
-          else if (node.parent && node.parent.parent && node.parent !== this.base) this.select(node.parent.id, true);
+          else {
+            let up = node.parent;
+            if (up && up.isCal && up.level === 'day' && up !== this.base) up = up.parent; // день — перегородка, не строка
+            if (up && up.parent && up !== this.base) this.select(up.id, true);
+          }
           break;
         case 'Enter':
           e.preventDefault();
@@ -1287,6 +1380,22 @@ class OutlineTreeSettingTab extends PluginSettingTab {
         this.plugin.saveSettings();
       }));
 
+    new Setting(containerEl).setName(t('hCalendar')).setHeading();
+    const keySetting = (name, desc, key, ph) => new Setting(containerEl).setName(t(name)).setDesc(t(desc))
+      .addText((x) => x.setPlaceholder(ph).setValue(s[key]).onChange((v) => {
+        s[key] = v.trim();
+        this.plugin.saveSettings();
+      }));
+    keySetting('setCalCreatedKey', 'setCalCreatedKeyDesc', 'calCreatedKey', 'created');
+    keySetting('setCalModifiedKey', 'setCalModifiedKeyDesc', 'calModifiedKey', 'modified');
+    new Setting(containerEl)
+      .setName(t('setCalFileDates'))
+      .setDesc(t('setCalFileDatesDesc'))
+      .addToggle((x) => x.setValue(s.calFileDates !== false).onChange((v) => {
+        s.calFileDates = v;
+        this.plugin.saveSettings();
+      }));
+
     new Setting(containerEl).setName(t('hSlots')).setHeading();
     new Setting(containerEl).setDesc(t('slotsDesc'));
     for (const j of this.plugin.jumps) {
@@ -1379,8 +1488,8 @@ module.exports = class OutlineTreePlugin extends Plugin {
         const b = this.headingsChanged(file);
         const byTime = /^mtime-/.test(this.settings.sortMode || '');
         const c = this.tagsChanged(file);
-        // календарь по изменению: заметка переезжает в сегодняшний день
-        const d = this.getViews().some((v) => v.calMode && v.calKind === 'mtime');
+        // календарь: поменялась дата в свойстве или заметку изменили — она может переехать в другой день
+        const d = this.getViews().some((v) => v.calMode);
         if (a || b || byTime || c || d) this.refresh();
       }));
       const onResolved = metadataCache.on('resolved', () => {
@@ -1396,10 +1505,11 @@ module.exports = class OutlineTreePlugin extends Plugin {
           this.refresh();
         }
       }, 10000));
-      this.registerEvent(workspace.on('file-open', () => {
+      this.registerEvent(workspace.on('file-open', (file) => {
         if (this.settings.headings === 'active') this.refresh();
         else this.getViews().forEach((v) => v.highlightActive());
         this.updateNoteCrumbs();
+        if (this.settings.autoReveal && file) this.getViews().forEach((v) => v.reveal(file, true));
       }));
       this.registerEvent(workspace.on('layout-change', () => this.updateNoteCrumbs()));
       this.updateNoteCrumbs();
@@ -1598,6 +1708,14 @@ module.exports = class OutlineTreePlugin extends Plugin {
   slotLabel(id) {
     const af = this.app.vault.getAbstractFileByPath(id.replace(/^(folder|file):/, ''));
     return af ? displayName(af) : id.replace(/^(folder|file):/, '');
+  }
+
+  toggleAutoReveal() {
+    this.settings.autoReveal = !this.settings.autoReveal;
+    this.requestSave();
+    this.getViews().forEach((v) => v.updateAutoRevealButton());
+    const f = this.app.workspace.getActiveFile();
+    if (this.settings.autoReveal && f) this.getViews().forEach((v) => v.reveal(f));
   }
 
   setSortMode(mode) {
@@ -2120,18 +2238,20 @@ module.exports = class OutlineTreePlugin extends Plugin {
     };
     for (const f of this.app.vault.getFiles()) {
       if (!(this.settings.showAllFiles || f.extension === 'md')) continue;
-      const ts = f.stat && f.stat[key];
-      if (!ts) continue;
-      const d = new Date(ts);
-      const y = d.getFullYear(), m = d.getMonth() + 1, dd = d.getDate();
-      const yn = group('cal:' + y, root, 'year', String(y), 'calendar', { sortKey: y });
-      const mn = group(yn.id + '-' + pad2(m), yn, 'month', cap(monthFmt.format(d)), 'calendar-range', { sortKey: m });
-      const dn = group(mn.id + '-' + pad2(dd), mn, 'day', dayFmt.format(d), 'calendar-days',
-        { sortKey: dd, weekday: lang === 'ru' ? wdFmt.format(d).toLowerCase() : wdFmt.format(d) });
-      const n = { id: dn.id + '|' + idOf(f), fileId: idOf(f), af: f, children: [], parent: dn, time: ts };
-      dn.children.push(n);
+      const nd = this.noteDate(f, key);
+      if (!nd) continue;
+      const d = new Date(nd.ts);
+      const yn = group('cal:' + nd.y, root, 'year', String(nd.y), 'calendar', { sortKey: nd.y });
+      const mn = group(yn.id + '-' + pad2(nd.m), yn, 'month', cap(monthFmt.format(d)), 'calendar-range', { sortKey: nd.m });
+      // в свойстве только месяц (2026-12) — заметка стоит прямо в месяце, после дней
+      const dn = nd.d === null ? null : group(mn.id + '-' + pad2(nd.d), mn, 'day', dayFmt.format(d), 'calendar-days',
+        { sortKey: nd.d, weekday: lang === 'ru' ? wdFmt.format(d).toLowerCase() : wdFmt.format(d) });
+      const host = dn || mn;
+      const n = { id: host.id + '|' + idOf(f), fileId: idOf(f), af: f, children: [], parent: host, sortTs: nd.ts };
+      if (nd.hasTime) n.time = nd.ts;
+      host.children.push(n);
       nodes.set(n.id, n);
-      yn.count++; mn.count++; dn.count++; root.count = (root.count || 0) + 1;
+      yn.count++; mn.count++; if (dn) dn.count++; root.count = (root.count || 0) + 1;
     }
     // порядок: новые сверху; «по возрастанию» в выборе сортировки — старые сверху;
     // сортировка по имени упорядочивает заметки внутри дня
@@ -2139,25 +2259,49 @@ module.exports = class OutlineTreePlugin extends Plugin {
     const [kindS, dir] = mode === 'manual' ? ['time', 'desc'] : mode.split('-');
     const sign = kindS !== 'name' && dir === 'asc' ? 1 : -1;
     for (const n of nodes.values()) {
-      if (!n.children.length) continue;
-      if (n.level === 'day') {
-        n.children.sort((a, b) => {
-          const byName = collator.compare(displayName(a.af), displayName(b.af));
-          if (kindS === 'name') return (dir === 'desc' ? -1 : 1) * byName;
-          return sign * (a.time - b.time) || byName;
-        });
-      } else {
-        n.children.sort((a, b) => sign * (a.sortKey - b.sortKey));
-      }
+      if (!n.isCal || !n.children.length) continue;
+      n.children.sort((a, b) => {
+        if (a.isCal !== b.isCal) return a.isCal ? -1 : 1;
+        if (a.isCal) return sign * (a.sortKey - b.sortKey);
+        const byName = collator.compare(displayName(a.af), displayName(b.af));
+        if (kindS === 'name') return (dir === 'desc' ? -1 : 1) * byName;
+        return sign * (a.sortTs - b.sortTs) || byName;
+      });
     }
     // самые свежие год, месяц и день раскрыты, пока их не свернули
     let p = root;
     const latest = (n) => (sign < 0 ? n.children[0] : n.children[n.children.length - 1]);
-    while (p && p.level !== 'day' && p.children.length) {
+    while (p && p.level !== 'day' && p.children.length && latest(p).isCal) {
       p = latest(p);
       p.recent = true;
     }
     return { root, nodes };
+  }
+
+  // дата заметки для календаря: из свойства (created / modified), иначе — дата файла
+  noteDate(f, kind) {
+    const s = this.settings;
+    const stat = f.stat && f.stat[kind];
+    const key = String((kind === 'mtime' ? s.calModifiedKey : s.calCreatedKey) || '').trim();
+    if (key && f.extension === 'md') {
+      const cache = this.app.metadataCache.getFileCache(f);
+      const fm = cache && cache.frontmatter;
+      const d = fm ? parseDateProp(fm[key]) : null;
+      if (d) {
+        // время в свойстве не указано, а файл того же дня — берём время файла
+        if (!d.hasTime && d.d !== null && stat) {
+          const x = new Date(stat);
+          if (x.getFullYear() === d.y && x.getMonth() + 1 === d.m && x.getDate() === d.d) {
+            return { y: d.y, m: d.m, d: d.d, hasTime: true, ts: stat };
+          }
+        }
+        return d;
+      }
+      if (s.calFileDates === false) return null;
+    }
+    if (!stat) return null;
+    const x = new Date(stat);
+    return { y: x.getFullYear(), m: x.getMonth() + 1, d: x.getDate(), hasTime: true, ts: stat };
   }
 
   sortTagChildren(n) {

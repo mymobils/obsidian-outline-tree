@@ -2,6 +2,19 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.7.1 — 2026-12-12
+
+- The calendar takes dates from note properties: `created` for created notes and `modified` for modified ones. Supported values: `2026-12-12`, `2026-12-12T14:30`, `12.12.2026`, a link to a daily note like `[[2026-12-12]]`, and a month only, `2026-12` (such a note sits right in the month).
+- If the property has no time and the file was created (or modified) on that same day, the file's time is shown; otherwise no time is shown.
+- Notes without the property are placed by the file's date. Turn this off in the settings to show only notes that have the property.
+- New settings section “Calendar”: the names of both properties and the fallback to file dates.
+- The three view buttons moved to the right end of the toolbar, after the note, folder, sort, reveal and collapse buttons.
+- The calendar is now year › month. Inside a month, days are separators with the date and weekday in the middle, and the notes of the day follow right under them, so a month reads as one list. The date is in the main text color and slightly larger; its size and color can be changed in Style Settings → Outline Tree → Calendar. Notes that have only a month in the property come last, under “No day”.
+- The New note and New folder buttons are hidden in the Tags and Calendar views.
+- “Show current note” in the toolbar is replaced by an “Automatically show the current note” toggle, like in Obsidian's file explorer. When it's on, opening a note expands its folders and scrolls the tree to it; if the note is already visible, the tree doesn't move. Works in all three views. The “Show current note” command is still available.
+
+**По-русски:** календарь берёт даты из свойств `created` и `modified` (поддерживаются `2026-12-12`, `2026-12-12T14:30`, `12.12.2026`, `[[2026-12-12]]` и просто месяц `2026-12`). Заметки без свойства — по дате файла, это можно выключить. Названия свойств задаются в настройках, раздел «Календарь». Кнопки «Заметки», «Теги», «Календарь» переехали в правый конец панели. Календарь теперь год › месяц, дни внутри месяца — перегородки с датой посередине; дата светлая и чуть крупнее, размер и цвет настраиваются в Style Settings. В тегах и календаре нет кнопок создания заметки и папки. Вместо кнопки «Показать текущую заметку» — переключатель «Автоматически показывать текущую заметку», как в проводнике Obsidian.
+
 ## 1.7.0 — 2026-12-12
 
 - Three view buttons at the top: **Notes** (folders and notes), **Tags** and **Calendar**. Each button opens its own view; pressing the active one again doesn't switch back.
