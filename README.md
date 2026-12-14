@@ -46,11 +46,11 @@ These are ordinary Obsidian links. They show up in backlinks and the graph, and 
 - **Hotkeys for branches.** Right-click a folder or note → “Assign hotkey…”. The Hotkeys settings open on its “Go to: …” command; press a key combination, and from then on it zooms the tree straight into that branch (a note also opens). The assigned hotkey is shown in the item's context menu and in the plugin settings. Any number of branches.
 - **Three views.** Three buttons at the top right switch the panel between notes and folders, tags and the calendar.
 - **Auto-reveal.** The toggle at the top makes the tree follow the open note: its folders expand and the tree scrolls to it.
-- **Calendar.** Year › month, and inside a month the notes grouped by day under date separators, with the time on the right. Or as a month grid (the switch is next to the calendar button): a filled dot under a date marks a daily note, a ring marks other notes; click a day to see them. The daily note always comes first in its day. Click the calendar button again to see modified notes instead: the icon changes to a calendar with a pencil. Dates come from the `created` and `modified` properties (`2026-12-12`, `2026-12-12T14:30`, `[[2026-12-12]]` or just `2026-12`); notes without them are placed by the file’s date. The property names are set in the settings.
+- **Calendar.** Year › month, and inside a month each day is a small label like “13 Sun” with that day's notes to the right of it, the time on the right. Or as a month grid (the switch is next to the calendar button): a square under a date marks a daily note, a dot marks other notes; click a day to see them. The daily note always comes first in its day. Click the calendar button again to see modified notes instead: the icon changes to a calendar with a pencil. Dates come from the `created` and `modified` properties (`2026-12-12`, `2026-12-12T14:30`, `[[2026-12-12]]` or just `2026-12`); notes without them are placed by the file’s date. The property names are set in the settings.
 - **Tag tree.** In the tags view, nested tags (`#project/book`) are branches, and notes with a tag sit under it; a sub-note whose parent has the same tag stays under its parent. Tags can be expanded, zoomed into and searched with “Show current note”.
 - **Sorting.** The sort button at the top switches between manual order, name and modified or created date. Your manual order is kept while another sort is selected and comes back when you switch to manual.
 - **Pinned notes.** Click the pin next to the “+” button (or use the context menu) to keep a note at the top of its own folder.
-- **Folders as branches.** Folders can be shown with a bullet, like notes.
+- **Pure outliner.** One switch (in the settings or as a command) shows only outline markers and hides icons from Iconic or Iconize in the tree: a folder gets a diamond marker, a note a round one, a daily note a square; a collapsed folder's diamond has a halo, an empty folder is an outlined diamond. A daily note has a square marker in every mode. Those icons are not changed: turn the switch off and they are back.
 - **Icons from icon plugins.** Icons and colors set with [Iconic](https://github.com/gfxholo/iconic) or Iconize appear in the tree. Right-click an item in the tree and use the icon plugin's “Change icon”.
 - **Styling.** With the Style Settings plugin installed, an Outline Tree section lets you change sizes, colors, indents, guide lines, tags and headings.
 - **Keyboard.** Click an empty part of the panel and pick a row with `↑/↓`, then:
@@ -73,8 +73,8 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 - parent chain above the note;
 - keep sub-notes in their parent's folder;
 - what to show under the title: description, beginning of text, tags;
-- folders as branches;
-- show attachments as well as notes.
+- pure outliner;
+- which files to hide: extensions (`png`, `pdf`), name patterns (`_*`) or exact paths. By default images, PDFs, audio and video are hidden; leave the list empty to show every file. Folders are always shown, as in Obsidian.
 
 ## Installation
 
@@ -111,8 +111,10 @@ MIT
 - показывать под названием описание, начало текста и теги;
 - три вида вверху справа: заметки и папки, теги, календарь;
 - переключатель «Автоматически показывать текущую заметку»: дерево само раскрывается и прокручивается к открытой заметке;
-- календарь: год › месяц, внутри месяца заметки по дням под перегородками с датой, справа время; или плиткой (переключатель справа от кнопки календаря) — месяц сеткой, под датой закрашенная точка — ежедневная заметка, колечко — другие заметки; ежедневная заметка в дне всегда первая; повторное нажатие показывает изменённые заметки, значок меняется на календарь с карандашом; даты берутся из свойств `created` и `modified`, у заметок без них — дата файла;
+- календарь: год › месяц, внутри месяца каждый день — плашка «13 вс», заметки дня справа от неё, справа время; или плиткой (переключатель справа от кнопки календаря) — месяц сеткой, под датой квадрат — ежедневная заметка, точка — другие заметки; ежедневная заметка в дне всегда первая; повторное нажатие показывает изменённые заметки, значок меняется на календарь с карандашом; даты берутся из свойств `created` и `modified`, у заметок без них — дата файла;
 - показывать дерево тегов: вложенные теги — ветки, под тегом его заметки, подзаметки остаются под родителем;
+- режим «Чистый аутлайнер» (в настройках или командой): только метки, без значков из Iconic и Iconize — у папки ромб (у свёрнутой с ободком, у пустой — контур), у заметки точка; у ежедневной заметки квадрат в любом режиме; сами значки не меняются и возвращаются, когда режим выключен;
+- скрывать лишние файлы: в настройке «Скрывать файлы» перечисли расширения (`png`, `pdf`), шаблоны имён (`_*`) или пути; по умолчанию скрыты картинки, PDF, аудио и видео, пустой список — видны все файлы; папки всегда видны, как в Obsidian;
 - сортировать вручную, по имени или по дате изменения и создания (кнопка вверху); ручной порядок сохраняется, пока выбрана другая сортировка;
 - закреплять заметку булавкой рядом с «+»: она встаёт наверх своей папки;
 - показывать иконки и цвета из плагинов Iconic и Iconize (назначаются через их пункт «Change icon» в меню правой кнопки прямо в дереве);

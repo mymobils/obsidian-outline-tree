@@ -14,7 +14,8 @@ const DEFAULT_SETTINGS = {
   childrenKey: 'children',  // свойство со списком подзаметок
   keepWithParent: true,     // держать подзаметки в той же папке, что и родитель
   addLinkInParent: false,   // дописывать ссылку на подзаметку в текст родителя
-  showAllFiles: false,      // показывать не только .md
+  // какие файлы не показывать: расширения (png, .pdf), шаблоны имён (_*, *.excalidraw.md), пути
+  hiddenFiles: 'png, jpg, jpeg, gif, webp, svg, bmp, heic, pdf, mp3, m4a, wav, ogg, mp4, mov, webm',
   headings: 'active',       // заголовки-засечки: 'active' — у открытой заметки, 'all' — у всех, 'none'
   noteBreadcrumbs: true,    // цепочка родителей над открытой заметкой
   subDescription: false,    // под названием: описание из свойства
@@ -24,12 +25,39 @@ const DEFAULT_SETTINGS = {
   descriptionKey: 'description', // свойство с описанием заметки
   previewLength: 120,       // сколько символов текста показывать в превью
   sortMode: 'manual',      // manual | name-asc | name-desc | mtime-desc | mtime-asc | ctime-desc | ctime-asc
-  foldersAsBranches: false, // папки выглядят как ветки аутлайна (точка вместо значка)
+  pureOutliner: false, // чистый аутлайнер: только метки, значки из Iconic/Iconize не показываются
   calCreatedKey: 'created',  // календарь: свойство с датой создания (пусто — дата файла)
   calModifiedKey: 'modified', // календарь: свойство с датой изменения
   calFileDates: true,       // заметки без свойства ставить по дате файла
   autoReveal: false,        // дерево само показывает открытую заметку
 };
+
+// разбор списка «Скрывать файлы»: через запятую или с новой строки
+// правила только для файлов, папки всегда видны:
+//   png, .png, *.png — расширение;  с * или ? — шаблон: со «/» — по пути, без — по имени;
+//   иначе — путь файла (Входящие/черновик.md, .md можно не писать)
+function compileHidden(text) {
+  const glob = (p) => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+  const rules = [];
+  for (let p of String(text || '').split(/[,\n]/)) {
+    p = p.trim();
+    if (!p) continue;
+    let m;
+    if ((m = p.match(/^(?:\*?\.)?([\p{L}\d_-]+)$/u))) {
+      const ext = m[1].toLowerCase();
+      rules.push((af) => af.extension.toLowerCase() === ext);
+    } else if (p.endsWith('/')) {
+      continue; // папки не скрываем
+    } else if (/[*?]/.test(p)) {
+      const re = glob(p.replace(/^\/+/, ''));
+      rules.push(p.includes('/') ? (af) => re.test(af.path) : (af) => re.test(af.name));
+    } else {
+      const path = p.replace(/^\/+/, '').toLowerCase();
+      rules.push((af) => af.path.toLowerCase() === path || af.extension === 'md' && af.path.toLowerCase() === path + '.md');
+    }
+  }
+  return rules;
+}
 
 const idOf = (af) => (af instanceof TFolder ? 'folder:' : 'file:') + af.path;
 const isNote = (af) => af instanceof TFile && af.extension === 'md';
@@ -146,15 +174,16 @@ const STRINGS = {
     setDescKeyDesc: 'Which property holds the note’s description.',
     setPreviewLen: 'Preview length',
     setPreviewLenDesc: 'How many characters of text to show (at most two lines are visible).',
-    setFolderBranches: 'Folders as branches',
-    setFolderBranchesDesc: 'Show folders like notes: with a bullet instead of a folder icon.',
+    setPure: 'Pure outliner',
+    setPureDesc: 'Only outline markers: a diamond for a folder, a dot for a note, a square for a daily note. Icons from Iconic or Iconize are not shown in the tree; they stay in those plugins and come back when you turn this off.',
+    cmdTogglePure: 'Turn the pure outliner on or off',
     hSlots: 'Hotkeys for branches',
     slotsDesc: 'Right-click a folder or note in the tree → “Assign hotkey…”. The settings window opens on its command: set a key combination, and it will zoom the tree straight into that branch (a note also opens). There is no limit on the number of branches.',
     folder: 'Folder',
     note: 'Note',
     remove: 'Remove',
-    setShowAll: 'Show all files',
-    setShowAllDesc: 'Besides notes, show images, PDFs and other attachments.',
+    setHidden: 'Hide files',
+    setHiddenDesc: 'Which files not to show in the tree, tags and calendar; comma-separated or one per line. An extension (png, pdf), a name pattern with * (_*, *.excalidraw.md) or a note path (Inbox/draft.md). Leave empty to show every file. Folders are always shown, as in Obsidian.',
 
     cmdOpen: 'Open outline tree',
     cmdReveal: 'Reveal current note in tree',
@@ -294,15 +323,16 @@ const STRINGS = {
     setDescKeyDesc: 'Из какого свойства брать описание заметки.',
     setPreviewLen: 'Длина превью',
     setPreviewLenDesc: 'Сколько символов текста показывать (видно не больше двух строк).',
-    setFolderBranches: 'Папки как ветки',
-    setFolderBranchesDesc: 'Показывать папки так же, как заметки: точкой-маркером вместо значка папки.',
+    setPure: 'Чистый аутлайнер',
+    setPureDesc: 'Только метки аутлайна: ромб — папка, точка — заметка, квадрат — ежедневная заметка. Значки из Iconic или Iconize в дереве не показываются; они остаются в этих плагинах и вернутся, когда выключишь режим.',
+    cmdTogglePure: 'Включить или выключить чистый аутлайнер',
     hSlots: 'Горячие клавиши для веток',
     slotsDesc: 'Правой кнопкой на папке или заметке в дереве → «Назначить горячую клавишу…». Откроется окно горячих клавиш на нужной команде: задайте сочетание, и по нему дерево сразу погрузится в эту ветку (заметка ещё и откроется). Веток с клавишами может быть сколько угодно.',
     folder: 'Папка',
     note: 'Заметка',
     remove: 'Убрать',
-    setShowAll: 'Показывать все файлы',
-    setShowAllDesc: 'Кроме заметок показывать картинки, PDF и другие вложения.',
+    setHidden: 'Скрывать файлы',
+    setHiddenDesc: 'Какие файлы не показывать в дереве, тегах и календаре; через запятую или с новой строки. Расширение (png, pdf), шаблон имени со звёздочкой (_*, *.excalidraw.md) или путь заметки (Входящие/черновик.md). Пусто — показывать все файлы. Папки всегда видны, как в Obsidian.',
 
     cmdOpen: 'Открыть дерево заметок',
     cmdReveal: 'Показать текущую заметку в дереве',
@@ -393,6 +423,7 @@ function nodeName(n) {
 }
 
 const pad2 = (n) => (n < 10 ? '0' : '') + n;
+const dayKey = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 
 // дата из свойства: 2026-12-12, 2026-12-12T14:30, 2026-12 (только месяц), [[2026-12-12]], 12.12.2026
 function parseDateProp(v) {
@@ -728,6 +759,8 @@ class OutlineTreeView extends ItemView {
 
   render() {
     if (!this.listEl) return;
+    // настройки ежедневных заметок — один раз на отрисовку: по ним метка становится квадратом
+    this.dailyCfg = this.plugin.dailyConfig();
     const tree = this.currentTree();
     this.tree = tree;
     this.listEl.toggleClass('ot-tags-mode', this.tagMode);
@@ -826,7 +859,7 @@ class OutlineTreeView extends ItemView {
   }
 
   renderNode(node, parentEl) {
-    if (node.isCal && node.level === 'day') return this.renderDaySeparator(node, parentEl);
+    if (node.isCal && node.level === 'day') return this.renderDay(node, parentEl);
     const item = parentEl.createDiv('ot-item');
     const row = item.createDiv('ot-row');
     // в дереве тегов одна заметка может стоять под несколькими тегами:
@@ -864,14 +897,18 @@ class OutlineTreeView extends ItemView {
       icon.addClass('ot-custom-icon');
       if (hasKids && !open) icon.addClass('has-hidden');
     } else if (node.isFolder) {
-      if (this.plugin.settings.foldersAsBranches) {
+      if (this.plugin.settings.pureOutliner) {
         icon.addClass('ot-bullet', 'ot-folder-bullet');
         if (hasKids && !open) icon.addClass('has-hidden');
+        // пустая папка — контур ромба
+        else if (!hasKids) icon.addClass('is-empty');
       } else {
         setIcon(icon, open ? 'folder-open' : 'folder');
       }
     } else if (isNote(node.af)) {
       icon.addClass('ot-bullet');
+      // ежедневная заметка везде помечена квадратом, остальные — кругом
+      if (node.isDaily || this.plugin.dailyDate(node.af, this.dailyCfg || undefined)) icon.addClass('is-daily');
       if (hasKids && !open) icon.addClass('has-hidden');
     } else {
       setIcon(icon, 'file');
@@ -950,30 +987,41 @@ class OutlineTreeView extends ItemView {
   }
 
   renderGroupChildren(node, el) {
-    let sepDone = false;
-    for (const c of node.children) {
-      if (node.level === 'month' && !c.isCal && !sepDone) { this.renderNoDaySeparator(el); sepDone = true; }
-      this.renderNode(c, el);
-    }
+    // в месяце заметки без числа собираются под плашку «—» после дней
+    const noDay = node.level === 'month' ? node.children.filter((c) => !c.isCal) : [];
+    for (const c of node.children) if (!noDay.includes(c)) this.renderNode(c, el);
+    if (noDay.length) this.renderDay({ id: node.id + '-', children: noDay, noDay: true }, el);
   }
 
-  // день в календаре — не ветка, а перегородка с датой; заметки дня идут сразу под ней
-  renderDaySeparator(node, parentEl) {
-    // ──── 12 декабря сб ────
-    const sep = parentEl.createDiv('ot-day-sep');
-    sep.dataset.id = node.id;
-    sep.createSpan('ot-day-line');
-    sep.createSpan({ cls: 'ot-day-date', text: node.name });
-    if (node.weekday) sep.createSpan({ cls: 'ot-weekday', text: node.weekday });
-    sep.createSpan('ot-day-line');
-    for (const c of node.children) this.renderNode(c, parentEl);
+  // день в календаре — ветка месяца: слева плашка «13 вс», справа заметки дня;
+  // первая заметка (ежедневная, если есть) стоит на одной строке с плашкой
+  renderDay(node, parentEl) {
+    const day = parentEl.createDiv('ot-day');
+    day.dataset.id = node.id;
+    const notes = day.createDiv('ot-day-notes');
+    for (const c of node.children) this.renderNode(c, notes);
+    let row = notes.querySelector(':scope > .ot-item > .ot-row');
+    if (!row) {
+      row = notes.createDiv('ot-day-empty');
+      row.createSpan({ text: t('noNotes') });
+    }
+    const key = node.noDay ? '' : node.id.slice(4);
+    const pill = row.createDiv('ot-day-pill');
+    if (key && key === dayKey(new Date())) pill.addClass('is-today');
+    if (node.noDay) {
+      pill.setAttr('aria-label', t('calNoDay'));
+      pill.createSpan({ cls: 'ot-day-num', text: '—' });
+    } else {
+      pill.createSpan({ cls: 'ot-day-num', text: String(Number(key.slice(8, 10))) });
+      if (node.weekday) pill.createSpan({ cls: 'ot-weekday', text: node.weekday });
+    }
   }
 
   // плитка: месяц сеткой (всегда 6 недель); под числом закрашенная точка — ежедневная заметка,
   // колечко — другие заметки этого дня; ниже сетки — заметки выбранного дня
   renderMonthGrid(tree) {
     const plugin = this.plugin;
-    const keyOf = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    const keyOf = dayKey;
     const todayKey = keyOf(new Date());
     if (!this.calDay) this.calDay = todayKey;
     if (!this.calMonth) this.calMonth = this.calDay.slice(0, 7);
@@ -1034,27 +1082,13 @@ class OutlineTreeView extends ItemView {
       });
     }
 
-    // заметки выбранного дня: сначала ежедневная, потом остальные
+    // заметки выбранного дня простым списком, без плашки и линий (день виден в сетке):
+    // сначала ежедневная, потом остальные
     if (this.calDay.slice(0, 7) !== this.calMonth) return;
-    const [yy, mm, dd] = this.calDay.split('-').map(Number);
-    const d = new Date(yy, mm - 1, dd);
-    const w = new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(d);
     const kids = kidsOf(this.calDay);
-    const dayNode = tree.nodes.get('cal:' + this.calDay) || {
-      id: 'cal:' + this.calDay, isGroup: true, isCal: true, level: 'day', children: [],
-      name: new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long' }).format(d),
-      weekday: lang === 'ru' ? w.toLowerCase() : w,
-    };
-    this.renderDaySeparator(dayNode, this.listEl);
-    if (!kids.length) this.listEl.createDiv({ cls: 'ot-empty', text: t('noNotes') });
-  }
-
-  // заметки, у которых в свойстве только месяц, — под своей перегородкой после дней
-  renderNoDaySeparator(parentEl) {
-    const sep = parentEl.createDiv('ot-day-sep');
-    sep.createSpan('ot-day-line');
-    sep.createSpan({ cls: 'ot-day-date', text: t('calNoDay') });
-    sep.createSpan('ot-day-line');
+    const list = this.listEl.createDiv('ot-cal-day-list');
+    for (const c of kids) this.renderNode(c, list);
+    if (!kids.length) list.createDiv({ cls: 'ot-empty', text: t('noNotes') });
   }
 
   rowEl(id) {
@@ -1505,11 +1539,12 @@ class OutlineTreeSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
-      .setName(t('setFolderBranches'))
-      .setDesc(t('setFolderBranchesDesc'))
-      .addToggle((t) => t.setValue(s.foldersAsBranches).onChange((v) => {
-        s.foldersAsBranches = v;
+      .setName(t('setPure'))
+      .setDesc(t('setPureDesc'))
+      .addToggle((x) => x.setValue(!!s.pureOutliner).onChange((v) => {
+        s.pureOutliner = v;
         this.plugin.saveSettings();
+        this.display();
       }));
 
     new Setting(containerEl).setName(t('hCalendar')).setHeading();
@@ -1540,12 +1575,17 @@ class OutlineTreeSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
-      .setName(t('setShowAll'))
-      .setDesc(t('setShowAllDesc'))
-      .addToggle((t) => t.setValue(s.showAllFiles).onChange((v) => {
-        s.showAllFiles = v;
-        this.plugin.saveSettings();
-      }));
+      .setName(t('setHidden'))
+      .setDesc(t('setHiddenDesc'))
+      .addTextArea((x) => {
+        x.setValue(s.hiddenFiles).onChange((v) => {
+          s.hiddenFiles = v;
+          this.plugin.hiddenRules = null;
+          this.plugin.saveSettings();
+        });
+        x.inputEl.rows = 3;
+        x.inputEl.addClass('ot-hidden-files');
+      });
   }
 }
 
@@ -1558,6 +1598,13 @@ module.exports = class OutlineTreePlugin extends Plugin {
     const data = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings);
     LANG = resolveLanguage(this.settings.language);
+    // настройки «Папки как ветки» больше нет: ромбы у папок — в чистом аутлайнере
+    delete this.settings.foldersAsBranches;
+    // «Показывать все файлы» заменён списком «Скрывать файлы»
+    if ('showAllFiles' in this.settings) {
+      if (this.settings.showAllFiles && !(data.settings && 'hiddenFiles' in data.settings)) this.settings.hiddenFiles = '';
+      delete this.settings.showAllFiles;
+    }
     const old = this.settings.subtitle; // формат 1.0: одна строка на выбор
     if (old) {
       if (old === 'description' || old === 'auto') this.settings.subDescription = true;
@@ -1704,6 +1751,14 @@ module.exports = class OutlineTreePlugin extends Plugin {
     };
     this.addCommand({ id: 'open', name: t('cmdOpen'), callback: () => this.activateView() });
     // переключение вида, как кнопки в шапке; календарь второй раз — созданные ⇄ изменённые
+    this.addCommand({
+      id: 'toggle-pure-outliner', name: t('cmdTogglePure'),
+      callback: () => {
+        this.settings.pureOutliner = !this.settings.pureOutliner;
+        this.requestSave();
+        this.getViews().forEach((v) => v.render());
+      },
+    });
     for (const [id, mode, name] of [['show-notes', 'tree', 'cmdShowNotes'], ['show-tags', 'tags', 'cmdShowTags'], ['show-calendar', 'calendar', 'cmdShowCalendar']]) {
       this.addCommand({
         id, name: t(name),
@@ -2087,6 +2142,8 @@ module.exports = class OutlineTreePlugin extends Plugin {
   // Иконку назначают в Iconic или Iconize (пункт «Change icon» в меню правой кнопки);
   // дерево только читает их данные. Возвращает { icon, color, source } или null.
   iconFor(af) {
+    // в чистом аутлайнере значки из других плагинов не берём (их настройки не трогаем)
+    if (this.settings.pureOutliner) return null;
     const plugins = this.app.plugins && this.app.plugins.plugins;
     if (!plugins || !af) return null;
     const iconic = plugins.iconic;
@@ -2119,6 +2176,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
 
   // иконка тега из Iconic (ключ — имя тега без #)
   tagIconFor(tag) {
+    if (this.settings.pureOutliner) return null;
     const iconic = this.app.plugins && this.app.plugins.plugins && this.app.plugins.plugins.iconic;
     const map = iconic && iconic.settings && iconic.settings.tagIcons;
     if (!map || !tag) return null;
@@ -2300,6 +2358,13 @@ module.exports = class OutlineTreePlugin extends Plugin {
 
   /* ---------- модель дерева ---------- */
 
+  // файл скрыт настройкой «Скрывать файлы»; папки всегда видны
+  isHidden(af) {
+    if (!(af instanceof TFile)) return false;
+    if (!this.hiddenRules) this.hiddenRules = compileHidden(this.settings.hiddenFiles);
+    return this.hiddenRules.some((r) => r(af));
+  }
+
   // Дерево тегов: вложенные теги (#проект/книга) — ветки, под тегом — заметки с ним.
   // Если родитель заметки (свойство parent) тоже с этим тегом, заметка стоит под ним.
   buildTagTree() {
@@ -2318,6 +2383,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
     };
     if (!this.tagSigs) this.tagSigs = new Map();
     for (const f of this.app.vault.getMarkdownFiles()) {
+      if (this.isHidden(f)) continue;
       const seen = new Set();
       const raws = this.tagsOf(f);
       this.tagSigs.set(f.path, raws.join('|'));
@@ -2381,7 +2447,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
     };
     const cfg = this.dailyConfig();
     for (const f of this.app.vault.getFiles()) {
-      if (!(this.settings.showAllFiles || f.extension === 'md')) continue;
+      if (this.isHidden(f)) continue;
       // ежедневная заметка в календаре созданных стоит в дне из своего имени
       const dd = this.dailyDate(f, cfg);
       const nd = daily ? dd : (dd && key === 'ctime' ? dd : this.noteDate(f, key));
@@ -2506,8 +2572,9 @@ module.exports = class OutlineTreePlugin extends Plugin {
     const files = [];
     for (const af of vault.getAllLoadedFiles()) {
       if (af === rootFolder) continue;
+      if (this.isHidden(af)) continue;
       if (af instanceof TFolder) make(af);
-      else if (af instanceof TFile && (this.settings.showAllFiles || af.extension === 'md')) {
+      else if (af instanceof TFile) {
         make(af);
         files.push(af);
       }
