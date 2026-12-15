@@ -1559,3 +1559,26 @@ textarea.ot-hidden-files {
   font-family: var(--font-monospace);
   font-size: var(--font-ui-smaller);
 }
+
+/* ---------- горизонтальный сдвиг кнопок в шапке панели ---------- */
+.ot-view .nav-buttons-container {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+
+.ot-view .nav-buttons-container::-webkit-scrollbar {
+  display: none;
+}
+
+.ot-view .nav-buttons-container > .nav-action-button,
+.ot-view .nav-buttons-container > .ot-header-sep,
+.ot-view .nav-buttons-container > .ot-cal-switch {
+  flex: 0 0 auto;
+}

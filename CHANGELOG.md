@@ -2,6 +2,9 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.9.1 - 2026-12-15
+- Fixed mobile portrait layout by enabling horizontal scrolling for the panel header toolbar buttons.
+
 ## 1.9.0 — 2026-12-14
 
 - The “Folders as branches” setting is gone: the **Pure outliner** below does the same and more. In it folders have a diamond marker and notes a round one, so they are easy to tell apart; a collapsed folder's diamond has a halo, an empty folder is an outlined diamond. The diamond color can be changed in Style Settings. If you had “Folders as branches” on, turn on the pure outliner to keep the diamonds.
