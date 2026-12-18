@@ -2,6 +2,13 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.10.0 — 2026-12-18
+
+- **Context menu like Obsidian's file explorer.** Right-clicking a note, folder or file in the tree opens the same menu as in the file explorer: open in a new tab / to the right / in a new window, change icon (Iconic/Iconize), duplicate, move file to…, add to bookmarks, merge entire file with…, the Copy path submenu, open in default app, show in Finder, plugin items (Dataview, etc.), rename and delete. For notes, a first group adds the outline actions: **Add sub-note**, New note next to it, Make sub-note of…, Move up one level and Pin. The same menu opens on notes in the Tags and Calendar views (with Zoom in at the top). “Open outline”, “Open local graph”, backlinks, outgoing links, file properties and “Reveal file in navigation” are hidden.
+- File operations are also available as commands, so hotkeys can be assigned: copy/cut/duplicate the current file, copy its path, paste into a folder chosen by search. Pasted files get a new name prompt, folders with contents ask for confirmation, and cut removes the source only after a successful paste.
+
+*По-русски:* правый клик по заметке, папке или файлу в дереве открывает то же меню, что и в проводнике Obsidian: открыть в новой вкладке / справа / в новом окне, изменить значок (Iconic/Iconize), дублировать, переместить файл в…, добавить в закладки, объединить весь файл с…, подменю «Копировать путь», открыть в приложении по умолчанию, показать в Finder, пункты плагинов (Dataview и др.), переименовать и удалить. У заметок первой группой идут действия дерева: **«Добавить подзаметку»**, «Новая заметка рядом», «Сделать подзаметкой…», «Вынести на уровень выше» и «Закрепить». То же меню открывается у заметок в режимах тегов и календаря (сверху — «Погрузиться»). Пункты «Открыть структуру», «Открыть локальный граф», обратные ссылки, исходящие ссылки, свойства файла и «Показать в файловом менеджере» скрыты. Те же файловые операции доступны командами — на них можно назначить горячие клавиши: при вставке файла спрашивается новое имя, перед копированием папки с содержимым — подтверждение, вырезанный файл удаляется только после успешной вставки.
+
 ## 1.9.1 - 2026-12-15
 - Fixed mobile portrait layout by enabling horizontal scrolling for the panel header toolbar buttons.
 

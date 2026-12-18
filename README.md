@@ -33,6 +33,7 @@ These are ordinary Obsidian links. They show up in backlinks and the graph, and 
 
 - **Sub-notes.** Hover a note and click “+”, or choose “New sub-note” from the context menu.
 - **Sub-note list on the parent.** The plugin keeps the parent's `children` property in tree order: it adds, reorders and removes links for you. A `children` property with plain text is left alone.
+- **Context menu like the file explorer.** Right-click a note, folder or file in the tree for the same menu as in Obsidian's file explorer: open in a new tab / to the right / in a new window, change icon (Iconic/Iconize), duplicate, move file to…, add to bookmarks, merge entire file with…, the Copy path submenu, open in default app, show in Finder, plugin items (Dataview, etc.), rename and delete. Notes also get a first group with **Add sub-note**, New note next to it, Make sub-note of…, Move up one level and Pin; the same menu opens on notes in the Tags and Calendar views. “Open outline”, “Open local graph”, backlinks, outgoing links, file properties and “Reveal file in navigation” are hidden. Copy, cut, duplicate, paste and copy-path are available as commands for hotkeys; paste asks for a new name for a file and confirms before copying a folder with its contents, and cut removes the source only after a successful paste.
 - **Drag and drop:**
   - top or bottom of a row: put the item above or below, and the order is remembered;
   - middle of a note: make it a sub-note;
@@ -104,6 +105,7 @@ MIT
 
 **Что умеет:**
 - создавать подзаметки кнопкой «+» или через контекстное меню;
+- **контекстное меню как в проводнике:** правый клик по заметке, папке или файлу в дереве открывает то же меню, что и в файловом проводнике Obsidian: открыть в новой вкладке / справа / в новом окне, изменить значок (Iconic/Iconize), дублировать, переместить файл в…, добавить в закладки, объединить весь файл с…, подменю «Копировать путь», открыть в приложении по умолчанию, показать в Finder, пункты плагинов (Dataview и др.), переименовать и удалить. У заметок первой группой идут действия дерева: **«Добавить подзаметку»**, «Новая заметка рядом», «Сделать подзаметкой…», «Вынести на уровень выше» и «Закрепить»; то же меню открывается у заметок в режимах тегов и календаря. Пункты «Открыть структуру», «Открыть локальный граф», обратные ссылки, исходящие ссылки, свойства файла и «Показать в файловом менеджере» скрыты. Копирование, вырезание, дублирование, вставка и копирование пути доступны командами — на них можно назначить горячие клавиши; при вставке файла спрашивается новое имя, перед копированием папки с содержимым — подтверждение, а вырезанный файл удаляется только после успешной вставки;
 - перетаскивать заметки и папки: выше, ниже, внутрь заметки (сделать подзаметкой) или в папку;
 - погружаться в ветку кликом по точке-маркеру, с путём `⌂ › Папка › Родитель` сверху;
 - показывать цепочку родителей над открытой подзаметкой;

@@ -93,6 +93,7 @@ const STRINGS = {
     confirm: 'Confirm',
     delete: 'Delete',
     pickParent: 'Choose a parent note…',
+    pickFolder: 'Choose a folder…',
     viewTitle: 'Outline tree',
     newNote: 'New note',
     sortBy: 'Sort: {mode}',
@@ -130,7 +131,7 @@ const STRINGS = {
     emptyBranch: 'Empty. Click “+” to add a note.',
     wholeVault: 'Whole vault',
     newNoteInFolder: 'New note in folder',
-    newSubNote: 'New sub-note',
+    newSubNote: 'Add sub-note',
     upLevelKey: 'Up one level (Alt+←)',
     upLevel: 'Up one level',
 
@@ -235,6 +236,53 @@ const STRINGS = {
     makeSubOf: 'Make sub-note of…',
     moveUpLevel: 'Move up one level',
     openNewTab: 'Open in new tab',
+
+    // файловый менеджер
+    fileNewNote: 'New note here',
+    fileNewFolder: 'New folder here',
+    fileRename: 'Rename',
+    fileDelete: 'Delete',
+    fileDuplicate: 'Duplicate',
+    fileCopy: 'Copy',
+    fileCut: 'Cut',
+    filePaste: 'Paste here',
+    filePasteFolder: 'Paste into folder…',
+    fileCopyPath: 'Copy path',
+    fileCopyLink: 'Copy wiki link',
+    fileMoveToFolder: 'Move to folder…',
+    fileMoveRoot: 'Move to vault root',
+    filePasteName: 'Name in the new place',
+    fileCopied: 'Copied: {name}',
+    fileCutDone: 'Cut: {name}. Paste into a folder or next to a note.',
+    filePasted: 'Pasted: {name}',
+    filePasteFailed: 'Couldn’t paste: {err}',
+    fileCopyFailed: 'Couldn’t copy: {err}',
+    fileCopyNameFailed: 'A file with this name already exists',
+    fileNothingToPaste: 'Nothing to paste',
+    fileSourceGone: 'The source file no longer exists',
+    fileCantPasteIntoSelf: 'Can’t paste a folder into itself',
+    filePasteConfirm: 'Paste {count} item(s) here?',
+    fileMoveRootConfirm: 'Move “{name}” to the vault root?',
+    openRight: 'Open to the right',
+    addTag: 'Add tag…',
+    tagAdded: 'Tag added: {name}',
+    setProperty: 'Set property…',
+    propName: 'Property name',
+    propValue: 'Value',
+    propSet: 'Property set: {name}',
+    add: 'Add',
+    next: 'Next',
+    bookmarkAdd: 'Add to bookmarks…',
+    bookmarkAdded: 'Added to bookmarks',
+    mergeWith: 'Merge entire file with…',
+    mergePick: 'Which note should be merged into this one?',
+    mergeDone: 'Merged: {name}',
+    openDefaultFailed: 'Couldn’t open: {err}',
+    cmdCopyFile: 'Copy current file/folder',
+    cmdCutFile: 'Cut current file/folder',
+    cmdPasteFile: 'Paste into folder…',
+    cmdDuplicateFile: 'Duplicate current file/folder',
+    cmdCopyPath: 'Copy path of current file',
   },
   ru: {
     cancel: 'Отмена',
@@ -242,6 +290,7 @@ const STRINGS = {
     confirm: 'Подтверждение',
     delete: 'Удалить',
     pickParent: 'Под какую заметку поместить?',
+    pickFolder: 'Выберите папку…',
     viewTitle: 'Дерево заметок',
     newNote: 'Новая заметка',
     sortBy: 'Сортировка: {mode}',
@@ -279,7 +328,7 @@ const STRINGS = {
     emptyBranch: 'Пока пусто. Нажмите «+», чтобы добавить.',
     wholeVault: 'Всё хранилище',
     newNoteInFolder: 'Новая заметка в папке',
-    newSubNote: 'Новая подзаметка',
+    newSubNote: 'Добавить подзаметку',
     upLevelKey: 'На уровень выше (Alt+←)',
     upLevel: 'На уровень выше',
 
@@ -384,6 +433,53 @@ const STRINGS = {
     makeSubOf: 'Сделать подзаметкой…',
     moveUpLevel: 'Вынести на уровень выше',
     openNewTab: 'Открыть в новой вкладке',
+
+    // файловый менеджер
+    fileNewNote: 'Новая заметка здесь',
+    fileNewFolder: 'Новая папка здесь',
+    fileRename: 'Переименовать',
+    fileDelete: 'Удалить',
+    fileDuplicate: 'Дублировать',
+    fileCopy: 'Копировать',
+    fileCut: 'Вырезать',
+    filePaste: 'Вставить здесь',
+    filePasteFolder: 'Вставить в папку…',
+    fileCopyPath: 'Копировать путь',
+    fileCopyLink: 'Копировать wiki-ссылку',
+    fileMoveToFolder: 'Переместить в папку…',
+    fileMoveRoot: 'Переместить в корень хранилища',
+    filePasteName: 'Имя на новом месте',
+    fileCopied: 'Скопировано: {name}',
+    fileCutDone: 'Вырезано: {name}. Вставьте в папку или рядом с заметкой.',
+    filePasted: 'Вставлено: {name}',
+    filePasteFailed: 'Не удалось вставить: {err}',
+    fileCopyFailed: 'Не удалось скопировать: {err}',
+    fileCopyNameFailed: 'Файл с таким именем уже существует',
+    fileNothingToPaste: 'Нечего вставлять',
+    fileSourceGone: 'Исходный файл больше не существует',
+    fileCantPasteIntoSelf: 'Нельзя вставить папку в саму себя',
+    filePasteConfirm: 'Вставить сюда элементов: {count}?',
+    fileMoveRootConfirm: 'Переместить «{name}» в корень хранилища?',
+    openRight: 'Открыть в области справа',
+    addTag: 'Добавить тег…',
+    tagAdded: 'Тег добавлен: {name}',
+    setProperty: 'Задать свойство…',
+    propName: 'Имя свойства',
+    propValue: 'Значение',
+    propSet: 'Свойство задано: {name}',
+    add: 'Добавить',
+    next: 'Далее',
+    bookmarkAdd: 'Добавить в закладки…',
+    bookmarkAdded: 'Добавлено в закладки',
+    mergeWith: 'Объединить весь файл с…',
+    mergePick: 'Какую заметку объединить с этой?',
+    mergeDone: 'Объединено: {name}',
+    openDefaultFailed: 'Не удалось открыть: {err}',
+    cmdCopyFile: 'Копировать текущий файл/папку',
+    cmdCutFile: 'Вырезать текущий файл/папку',
+    cmdPasteFile: 'Вставить в папку…',
+    cmdDuplicateFile: 'Дублировать текущий файл/папку',
+    cmdCopyPath: 'Копировать путь текущего файла',
   },
 };
 
@@ -548,16 +644,38 @@ const confirmAction = (app, message) =>
   new Promise((resolve) => new ConfirmModal(app, message, resolve).open());
 
 class NoteSuggestModal extends FuzzySuggestModal {
-  constructor(app, files, onChoose) {
+  constructor(app, files, onChoose, placeholder) {
     super(app);
     this.files = files;
     this.onChoose = onChoose;
-    this.setPlaceholder(t('pickParent'));
+    this.setPlaceholder(placeholder || t('pickParent'));
   }
   getItems() { return this.files; }
   getItemText(f) { return f.path.replace(/\.md$/, ''); }
   onChooseItem(f) { this.onChoose(f); }
 }
+
+// выбор папки хранилища (для «Переместить в папку…» и «Вставить в папку…»)
+class FolderSuggestModal extends FuzzySuggestModal {
+  constructor(app, folders, onChoose, placeholder) {
+    super(app);
+    this.folders = folders;
+    this.onChoose = onChoose;
+    this.setPlaceholder(placeholder || t('pickFolder'));
+  }
+  getItems() { return this.folders; }
+  getItemText(f) { return f.isRoot() ? '/' : f.path; }
+  onChooseItem(f) { this.onChoose(f); }
+}
+
+// простой ввод текста с подтверждением (имя копии, имя при вставке)
+class NamePromptModal extends TextPromptModal {
+  constructor(app, title, value, resolve) {
+    super(app, title, value, t('done'), resolve);
+  }
+}
+const promptName = (app, title, value = '') =>
+  new Promise((resolve) => new NamePromptModal(app, title, value, resolve).open());
 
 /* ------------------------------------------------------------------ */
 /* Панель-дерево                                                       */
@@ -1230,10 +1348,10 @@ class OutlineTreeView extends ItemView {
       const menu = new Menu();
       if (node && this.groupMode) {
         this.select(node.id);
-        this.fillTagModeMenu(menu, node);
+        this.fillTagModeMenu(menu, node, e);
       } else if (node) {
         this.select(node.id);
-        this.plugin.fillMenu(menu, node, this);
+        this.plugin.fillMenu(menu, node, this, e);
       } else if (this.groupMode) {
         if (this.base && this.base.parent) {
           menu.addItem((i) => i.setTitle(t('upLevel')).setIcon('arrow-up-left').onClick(() => this.zoomOut()));
@@ -1373,15 +1491,14 @@ class OutlineTreeView extends ItemView {
   }
 
   // меню в дереве тегов: у заметки — обычное меню файла Obsidian (с пунктами других плагинов)
-  fillTagModeMenu(menu, node) {
+  fillTagModeMenu(menu, node, anchorEvent) {
     if (node.isGroup) {
       menu.addItem((i) => i.setTitle(t('zoomIn')).setIcon('zoom-in').onClick(() => this.zoomTo(node)));
       return;
     }
-    menu.addItem((i) => i.setTitle(t('openFileMenu')).setIcon('file-symlink')
-      .onClick(() => this.app.workspace.getLeaf('tab').openFile(node.af)));
-    menu.addItem((i) => i.setTitle(t('zoomIn')).setIcon('zoom-in').onClick(() => this.zoomTo(node)));
-    this.app.workspace.trigger('file-menu', menu, node.af, 'outline-tree-tags');
+    menu.addItem((i) => i.setTitle(t('zoomIn')).setIcon('zoom-in').setSection('tree').onClick(() => this.zoomTo(node)));
+    // полное файловое меню; flat — не трогаем «соседей» по дню календаря
+    this.plugin.fillFileMenu(menu, node, this, { flat: true });
   }
 
   dropPosition(e, row, src, target) {
@@ -1618,6 +1735,7 @@ module.exports = class OutlineTreePlugin extends Plugin {
     this.previewJobs = new Set();    // превью, которые читаются прямо сейчас
     this.pinned = new Set(Array.isArray(data.pinned) ? data.pinned : []); // закреплённые заметки — вверху своей папки
     this.opened = !!data.opened;
+    this.fileClipboard = null; // { mode: 'copy'|'cut', path, isFolder, name }
     // ветки с горячими клавишами: { cmd: id команды, id: узел дерева }
     this.jumps = Array.isArray(data.jumps) ? data.jumps.filter((j) => j && j.cmd && j.id) : [];
     if (!Array.isArray(data.jumps) && Array.isArray(data.slots)) {
@@ -1806,6 +1924,12 @@ module.exports = class OutlineTreePlugin extends Plugin {
     this.addCommand({ id: 'indent', name: t('cmdIndent'), checkCallback: onActive((n) => this.indent(n)) });
     this.addCommand({ id: 'move-up', name: t('cmdMoveUp'), checkCallback: onActive((n) => this.shift(n, -1)) });
     this.addCommand({ id: 'move-down', name: t('cmdMoveDown'), checkCallback: onActive((n) => this.shift(n, 1)) });
+    // файловый менеджер: команды для активной заметки/папки
+    this.addCommand({ id: 'file-copy', name: t('cmdCopyFile'), checkCallback: onActive((n) => this.copyNode(n)) });
+    this.addCommand({ id: 'file-cut', name: t('cmdCutFile'), checkCallback: onActive((n) => this.cutNode(n)) });
+    this.addCommand({ id: 'file-duplicate', name: t('cmdDuplicateFile'), checkCallback: onActive((n) => this.duplicate(n)) });
+    this.addCommand({ id: 'file-copy-path', name: t('cmdCopyPath'), checkCallback: onActive((n) => this.copyPath(n)) });
+    this.addCommand({ id: 'file-paste', name: t('cmdPasteFile'), callback: () => this.pasteIntoFolder() });
   }
 
   /* ---------- связь с родителем ---------- */
@@ -2971,36 +3095,355 @@ module.exports = class OutlineTreePlugin extends Plugin {
     else await this.app.vault.trash(af, true);
   }
 
-  fillMenu(menu, node, view) {
-    const add = (title, icon, cb) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(cb));
-    if (node.isFolder || isNote(node.af)) {
-      add(t('zoomIn'), 'zoom-in', () => view.zoomTo(node));
-      const jump = this.jumpFor(node.id);
-      const key = jump ? this.hotkeyText(jump.cmd) : '';
-      add(key ? t('hotkeyChange', { key }) : t('hotkeyAssign'), 'keyboard', () => this.assignHotkey(node));
-      if (jump) add(t('hotkeyRemove'), 'x', () => this.removeJump(node.id));
-      menu.addSeparator();
+  /* ---------- файловый менеджер ---------- */
+
+  // все папки хранилища, включая корень (для выбора цели перемещения/вставки)
+  allFolders() {
+    const out = [this.app.vault.getRoot()];
+    for (const af of this.app.vault.getAllLoadedFiles()) if (af instanceof TFolder) out.push(af);
+    out.sort((a, b) => collator.compare(a.isRoot() ? '/' : a.path, b.isRoot() ? '/' : b.path));
+    return out;
+  }
+
+  folderOf(node) {
+    if (node.isFolder) return node.af;
+    if (node.af && node.af.parent) return node.af.parent;
+    return this.app.vault.getRoot();
+  }
+
+  setClipboard(mode, af) {
+    this.fileClipboard = {
+      mode,
+      path: af.path,
+      isFolder: af instanceof TFolder,
+      name: af.name,
+      basename: af instanceof TFile ? af.basename : af.name,
+      extension: af instanceof TFile ? af.extension : '',
+    };
+    new Notice(t(mode === 'copy' ? 'fileCopied' : 'fileCutDone', { name: displayName(af) }));
+  }
+
+  // путь назначения: folder + имя. Для копирования/вставки можно задать новое имя.
+  targetPath(folder, name) {
+    return normalizePath(folder.isRoot() ? name : folder.path + '/' + name);
+  }
+
+  // копирует один файл/папку в целевую папку. newName — опционально.
+  // Возвращает путь созданного файла/папки.
+  async copyTo(src, folder, newName = null) {
+    const vault = this.app.vault;
+    const name = newName || src.name;
+    if (name !== src.name && (/[\\/:*?"<>|#^[\]]/.test(name) || !name.trim())) {
+      throw new Error(t('badName'));
     }
-    if (node.isFolder) {
-      add(t('newNote'), 'file-plus', () => this.createNote(node));
-      add(t('newFolder'), 'folder-plus', () => this.createFolder(node));
+    const dest = this.targetPath(folder, name);
+    if (vault.getAbstractFileByPath(dest)) throw new Error(t('fileCopyNameFailed'));
+
+    if (src instanceof TFolder) {
+      await vault.createFolder(dest);
+      // рекурсивно копируем содержимое папки
+      for (const child of src.children) await this.copyTo(child, vault.getAbstractFileByPath(dest));
+      return dest;
+    }
+    // Vault.copy копирует и обычные, и бинарные файлы, сохраняя данные
+    if (typeof vault.copy === 'function') {
+      await vault.copy(src.path, dest);
+    } else if (src instanceof TFile && typeof vault.read === 'function') {
+      const data = src.extension === 'md' ? await vault.read(src) : await vault.readBinary(src);
+      if (src.extension === 'md') await vault.create(dest, data);
+      else await vault.createBinary(dest, data);
     } else {
-      if (isNote(node.af)) {
-        add(t('newSubNote'), 'corner-down-right', () => this.createNote(node));
-        add(t('newNoteNext'), 'file-plus', () => this.createNote(node.parent, node));
-        menu.addSeparator();
-        add(t('makeSubOf'), 'list-tree', () => this.pickParent(node));
-        if (node.parent && !node.parent.isFolder) add(t('moveUpLevel'), 'arrow-left', () => this.outdent(node));
-      }
-      if (isNote(node.af)) {
-        const pinned = this.isPinned(node.id);
-        add(pinned ? t('unpin') : t('pin'), pinned ? 'pin-off' : 'pin', () => this.togglePin(node));
-      }
-      add(t('openNewTab'), 'file-symlink', () => this.app.workspace.getLeaf('tab').openFile(node.af));
+      throw new Error('Copy is not supported by this Obsidian version');
     }
-    menu.addSeparator();
-    add(t('rename'), 'pencil', () => this.rename(node));
-    menu.addItem((i) => i.setTitle(t('delete')).setIcon('trash-2').setWarning(true).onClick(() => this.remove(node)));
-    this.app.workspace.trigger('file-menu', menu, node.af, 'outline-tree', view.leaf);
+    return dest;
+  }
+
+  // «Дублировать»: копия рядом с оригиналом с уникальным именем «Name 1».
+  async duplicate(node) {
+    const af = node.af;
+    const folder = af.parent || this.app.vault.getRoot();
+    const base = af instanceof TFile ? af.basename : af.name;
+    const ext = af instanceof TFile ? '.' + af.extension : '';
+    const name = this.uniquePath(folder, base, ext).split('/').pop();
+    try {
+      const path = await this.copyTo(af, folder, name);
+      this.insertIntoOrder(node.parent ? node.parent.id : this.buildTree().root.id, idOf(this.app.vault.getAbstractFileByPath(path)), node.id);
+      this.requestSave();
+      this.refresh();
+      const copied = this.app.vault.getAbstractFileByPath(path);
+      if (copied instanceof TFile) await this.app.workspace.getLeaf(false).openFile(copied);
+    } catch (err) {
+      console.error('[outline-tree]', err);
+      new Notice(t('fileCopyFailed', { err: err.message }));
+    }
+  }
+
+  // «Копировать» / «Вырезать» — кладём файл в буфер обмена плагина.
+  copyNode(node) { this.setClipboard('copy', node.af); }
+  cutNode(node) { this.setClipboard('cut', node.af); }
+
+  // «Вставить здесь»: если цель — папка, вставляем в неё; если заметка — рядом в её папке.
+  // Для файла можно задать новое имя (появляется диалог).
+  async pasteInto(node) {
+    const clip = this.fileClipboard;
+    if (!clip) { new Notice(t('fileNothingToPaste')); return; }
+    const src = this.app.vault.getAbstractFileByPath(clip.path);
+    if (!src) { this.fileClipboard = null; new Notice(t('fileSourceGone')); return; }
+    const folder = this.folderOf(node);
+    if (clip.isFolder && clip.path === folder.path) { new Notice(t('fileCantPasteIntoSelf')); return; }
+    if (clip.isFolder && folder.path.startsWith(clip.path + '/')) { new Notice(t('fileCantPasteIntoSelf')); return; }
+
+    let newName = null;
+    if (!clip.isFolder) {
+      newName = await promptName(this.app, t('filePasteName'), clip.name);
+      if (newName === null) return;
+      newName = sanitizeName(newName) || clip.name;
+    }
+
+    const confirmCount = clip.isFolder ? src.children.length + 1 : 1;
+    if (!(await confirmAction(this.app, t('filePasteConfirm', { count: confirmCount })))) return;
+
+    try {
+      const path = await this.copyTo(src, folder, newName);
+      if (clip.mode === 'cut') {
+        if (this.app.fileManager.trashFile) await this.app.fileManager.trashFile(src);
+        else await this.app.vault.trash(src, true);
+        this.fileClipboard = null;
+      }
+      this.requestSave();
+      this.refresh();
+      new Notice(t('filePasted', { name: displayName(this.app.vault.getAbstractFileByPath(path)) }));
+    } catch (err) {
+      console.error('[outline-tree]', err);
+      new Notice(t('filePasteFailed', { err: err.message }));
+    }
+  }
+
+  // «Вставить в папку…» — выбор папки через поиск.
+  async pasteIntoFolder() {
+    const clip = this.fileClipboard;
+    if (!clip) { new Notice(t('fileNothingToPaste')); return; }
+    const folders = this.allFolders().filter((f) => !(clip.isFolder && (f.path === clip.path || f.path.startsWith(clip.path + '/'))));
+    new FolderSuggestModal(this.app, folders, (folder) => this.pasteInto({ af: folder, isFolder: true })).open();
+  }
+
+  // «Переместить в папку…» — через fileManager.renameFile, чтобы Обсидиан обновил ссылки.
+  // Подзаметки едут вместе с родителем, как и при перетаскивании.
+  async moveToFolder(node, opts = {}) {
+    const af = node.af;
+    const folders = this.allFolders().filter((f) => f !== af && !(af instanceof TFolder && f.path.startsWith(af.path + '/')));
+    new FolderSuggestModal(this.app, folders, (folder) => this.moveToFolderPath(node, folder, opts)).open();
+  }
+
+  async moveToRoot(node, opts = {}) {
+    const af = node.af;
+    if (!(await confirmAction(this.app, t('fileMoveRootConfirm', { name: displayName(af) })))) return;
+    await this.moveToFolderPath(node, this.app.vault.getRoot(), opts);
+  }
+
+  async moveToFolderPath(node, folder, opts = {}) {
+    const list = [node];
+    if (!opts.flat && !node.isFolder && this.settings.keepWithParent) {
+      const walk = (n) => n.children.forEach((c) => { list.push(c); walk(c); });
+      walk(node);
+    }
+    try {
+      for (const n of list) {
+        const a = n.af;
+        if (a.parent === folder) continue;
+        const newPath = this.targetPath(folder, a.name);
+        if (this.app.vault.getAbstractFileByPath(newPath)) { new Notice(t('skippedExists', { name: a.name })); continue; }
+        await this.app.fileManager.renameFile(a, newPath);
+      }
+      this.requestSave();
+      this.refresh();
+    } catch (err) {
+      console.error('[outline-tree]', err);
+      new Notice(t('moveFailed', { err: err.message }));
+    }
+  }
+
+  async copyPath(node) {
+    const text = node.af.path;
+    try { await navigator.clipboard.writeText(text); new Notice(t('fileCopied', { name: text })); }
+    catch (err) { new Notice(t('fileCopyFailed', { err: err.message })); }
+  }
+
+  async copyLink(node) {
+    if (!(node.af instanceof TFile)) return;
+    const text = this.app.fileManager.generateMarkdownLink(node.af, '');
+    try { await navigator.clipboard.writeText(text); new Notice(t('fileCopied', { name: text })); }
+    catch (err) { new Notice(t('fileCopyFailed', { err: err.message })); }
+  }
+
+  /* ---------- операции файлового меню ---------- */
+
+  async openFileIn(af, where) {
+    if (!(af instanceof TFile)) return;
+    try {
+      let leaf;
+      if (where === 'right') leaf = this.app.workspace.getLeaf('split', 'vertical');
+      else if (where === 'window') {
+        if (Platform && Platform.isMobile) return;
+        leaf = this.app.workspace.getLeaf('window');
+      } else leaf = this.app.workspace.getLeaf('tab');
+      if (leaf) await leaf.openFile(af);
+    } catch (err) {
+      console.error('[outline-tree]', err);
+      new Notice(t('openDefaultFailed', { err: err.message }));
+    }
+  }
+
+  // закладки Obsidian (встроенный плагин); если его нет — пункт не показываем
+  bookmarkFile(af) {
+    const ip = this.app.internalPlugins;
+    const plugin = ip && typeof ip.getPluginById === 'function' ? ip.getPluginById('bookmarks') : null;
+    const inst = plugin && (plugin.instance || plugin);
+    if (!inst || typeof inst.addItem !== 'function') return false;
+    try {
+      inst.addItem({ type: af instanceof TFolder ? 'folder' : 'file', ctime: Date.now(), path: af.path });
+      new Notice(t('bookmarkAdded'));
+      return true;
+    } catch (err) {
+      console.error('[outline-tree]', err);
+      return false;
+    }
+  }
+
+  async addTag(node) {
+    const af = node.af;
+    if (!isNote(af)) return;
+    const input = await promptText(this.app, t('addTag'), '', t('add'));
+    if (!input) return;
+    const tags = input.split(/[,\s]+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean);
+    if (!tags.length) return;
+    await this.app.fileManager.processFrontMatter(af, (fm) => {
+      const cur = fm.tags;
+      const list = Array.isArray(cur) ? cur.slice() : typeof cur === 'string' && cur ? [cur] : [];
+      for (const tag of tags) if (!list.includes(tag)) list.push(tag);
+      fm.tags = list;
+    });
+    new Notice(t('tagAdded', { name: tags.map((x) => '#' + x).join(', ') }));
+  }
+
+  async setProperty(node) {
+    const af = node.af;
+    if (!isNote(af)) return;
+    const name = await promptText(this.app, t('propName'), '', t('next'));
+    if (!name) return;
+    const value = await promptText(this.app, t('propValue'), '', t('done'));
+    if (value === null) return;
+    const key = name.trim();
+    await this.app.fileManager.processFrontMatter(af, (fm) => { fm[key] = value; });
+    new Notice(t('propSet', { name: key }));
+  }
+
+  // «Объединить весь файл с…»: выбранная заметка дописывается в эту и удаляется
+  mergeWith(node) {
+    const af = node.af;
+    if (!isNote(af)) return;
+    const files = this.app.vault.getMarkdownFiles().filter((f) => f !== af);
+    new NoteSuggestModal(this.app, files, async (src) => {
+      try {
+        const data = await this.app.vault.read(src);
+        await this.app.vault.process(af, (d) => (d ? d.replace(/\s+$/, '') + '\n\n' : '') + data);
+        if (this.app.fileManager.trashFile) await this.app.fileManager.trashFile(src);
+        else await this.app.vault.trash(src, true);
+        new Notice(t('mergeDone', { name: src.basename }));
+        this.refresh();
+      } catch (err) {
+        console.error('[outline-tree]', err);
+        new Notice(t('filePasteFailed', { err: err.message }));
+      }
+    }, t('mergePick')).open();
+  }
+
+  // Файловое меню как во встроенном проводнике Obsidian (те же разделы и порядок),
+  // плюс пункты дерева в первой группе.
+  fillFileMenu(menu, node, view, opts = {}) {
+    const af = node.af;
+    const isFile = af instanceof TFile;
+    const add = (title, icon, cb, section, extra) => menu.addItem((i) => {
+      i.setTitle(title).setIcon(icon).onClick(cb);
+      if (section) i.setSection(section);
+      if (extra === 'warning') i.setWarning(true);
+      if (extra === 'disabled') i.setDisabled(true);
+    });
+
+    // порядок разделов меню проводника Obsidian (первый — группа дерева)
+    if (typeof menu.addSections === 'function') {
+      menu.addSections(['tree', 'title', 'open', 'action-primary', 'action', 'info', 'info.copy', 'view', 'system', '', 'danger']);
+    }
+
+    // открыть (открытие в новом окне добавляет встроенное меню)
+    if (isFile) {
+      add(t('openNewTab'), 'file-plus', () => this.openFileIn(af, 'tab'), 'open');
+      add(t('openRight'), 'layout-sidebar-right', () => this.openFileIn(af, 'right'), 'open');
+    }
+
+    // дублировать, переименовать и удалить (как в проводнике Obsidian)
+    add(t('fileDuplicate'), 'copy', () => this.duplicate(node), 'action');
+    add(t('rename'), 'pencil', () => this.rename(node), 'danger');
+    add(t('delete'), 'trash-2', () => this.remove(node), 'danger', 'warning');
+
+    // встроенное меню Obsidian и плагинов: переместить файл, закладки, объединение,
+    // копировать путь, открыть в приложении, показать в Finder, значки, Dataview и т. п.
+    this.app.workspace.trigger('file-menu', menu, af, 'file-explorer-context-menu', view && view.leaf);
+
+    // убираем пункты встроенного меню, которые не нужны в дереве:
+    // «Открыть структуру», «Открыть локальный граф», обратные/исходящие ссылки,
+    // свойства файла, «Показать в файловом менеджере»
+    this.pruneFileMenu(menu, /^(открыть структуру|open outline|open structure|открыть локальный граф|open local graph|показать обратные ссылки|открыть исходящие ссылки|открыть свойства файла|показать в файловом менеджере|show backlinks|open backlinks|open outgoing links|show outgoing links|open file properties|show file properties|reveal file in navigation)$/i);
+  }
+
+  // Удаляет пункты меню по названию (regexp) и лишние разделители.
+  pruneFileMenu(menu, re) {
+    const items = menu && menu.items;
+    if (!Array.isArray(items)) return;
+    const isItem = (it) => !!it && typeof it.setTitle === 'function';
+    const titleOf = (it) => {
+      if (!isItem(it)) return '';
+      if (typeof it.title === 'string' && it.title) return it.title;
+      if (it.titleEl && it.titleEl.textContent) return it.titleEl.textContent;
+      const dom = it.dom && it.dom.querySelector && it.dom.querySelector('.menu-item-title');
+      return (dom && dom.textContent) || '';
+    };
+    let removed = false;
+    for (let i = items.length - 1; i >= 0; i--) {
+      if (isItem(items[i]) && re.test(titleOf(items[i]).trim())) {
+        items.splice(i, 1);
+        removed = true;
+      }
+    }
+    if (!removed) return;
+    // схлопываем разделители в начале, в конце и подряд
+    for (let i = items.length - 1; i >= 0; i--) {
+      if (isItem(items[i])) continue;
+      const first = i === 0;
+      const last = i === items.length - 1;
+      const prevSep = i > 0 && !isItem(items[i - 1]);
+      if (first || last || prevSep) items.splice(i, 1);
+    }
+  }
+
+  fillMenu(menu, node, view, anchorEvent) {
+    const add = (title, icon, cb, section) => menu.addItem((i) => {
+      i.setTitle(title).setIcon(icon).onClick(cb);
+      if (section) i.setSection(section);
+    });
+    // пункты дерева — отдельной первой группой
+    if (node.isFolder) {
+      add(t('newNote'), 'file-plus', () => this.createNote(node), 'tree');
+      add(t('newFolder'), 'folder-plus', () => this.createFolder(node), 'tree');
+    } else if (isNote(node.af)) {
+      add(t('newSubNote'), 'corner-down-right', () => this.createNote(node), 'tree');
+      add(t('newNoteNext'), 'file-plus', () => this.createNote(node.parent, node), 'tree');
+      add(t('makeSubOf'), 'list-tree', () => this.pickParent(node), 'tree');
+      if (node.parent && !node.parent.isFolder) add(t('moveUpLevel'), 'arrow-left', () => this.outdent(node), 'tree');
+      const pinned = this.isPinned(node.id);
+      add(pinned ? t('unpin') : t('pin'), pinned ? 'pin-off' : 'pin', () => this.togglePin(node), 'tree');
+    }
+    // файловое меню как в проводнике Obsidian
+    this.fillFileMenu(menu, node, view, {});
   }
 };
