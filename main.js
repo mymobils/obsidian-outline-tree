@@ -985,7 +985,9 @@ class OutlineTreeView extends ItemView {
     const fid = node.fileId || node.id;
     row.dataset.id = node.id;
     row.dataset.fid = fid;
-    row.draggable = !this.groupMode;
+    // на мобильных строки не делаем draggable: на iOS долгое нажатие
+    // запускает drag и отменяет контекстное меню вместо его показа
+    row.draggable = !this.groupMode && !(Platform && Platform.isMobile);
     if (node.isFolder) row.addClass('ot-folder');
     if (node.isGroup) row.addClass('ot-tag-row');
     if (node.isCal) row.addClass('ot-cal-row', 'ot-cal-' + node.level);
@@ -3370,6 +3372,12 @@ module.exports = class OutlineTreePlugin extends Plugin {
       if (extra === 'disabled') i.setDisabled(true);
     });
 
+    // на мобильных встроенное нативное меню не открывает подменю из секций
+    // (например «Копировать путь») — показываем DOM-меню, как на десктопе
+    if (Platform && Platform.isMobile && typeof menu.setUseNativeMenu === 'function') {
+      menu.setUseNativeMenu(false);
+    }
+
     // порядок разделов меню проводника Obsidian (первый — группа дерева)
     if (typeof menu.addSections === 'function') {
       menu.addSections(['tree', 'title', 'open', 'action-primary', 'action', 'info', 'info.copy', 'view', 'system', '', 'danger']);
@@ -3394,6 +3402,49 @@ module.exports = class OutlineTreePlugin extends Plugin {
     // «Открыть структуру», «Открыть локальный граф», обратные/исходящие ссылки,
     // свойства файла, «Показать в файловом менеджере»
     this.pruneFileMenu(menu, /^(открыть структуру|open outline|open structure|открыть локальный граф|open local graph|показать обратные ссылки|открыть исходящие ссылки|открыть свойства файла|показать в файловом менеджере|show backlinks|open backlinks|open outgoing links|show outgoing links|open file properties|show file properties|reveal file in navigation)$/i);
+
+    // на мобильных подменю-секции открываются ненадёжно — заменяем их
+    // обычным пунктом, который открывает своё меню по нажатию
+    if (Platform && Platform.isMobile) this.mobileSubmenus(menu);
+  }
+
+  // Заменяет подменю из submenuConfigs (например «Копировать путь») на обычный пункт,
+  // открывающий отдельное меню по нажатию — надёжно работает на телефонах и планшетах.
+  mobileSubmenus(menu) {
+    const configs = menu && menu.submenuConfigs;
+    if (!configs || !Array.isArray(menu.items)) return;
+    for (const key of Object.keys(configs)) {
+      const cfg = configs[key];
+      const subItems = menu.items.filter((it) => it && it.section === key && typeof it.setTitle === 'function');
+      if (!cfg || subItems.length === 0) continue;
+      menu.items = menu.items.filter((it) => !(it && it.section === key));
+      delete configs[key];
+      menu.addItem((i) => {
+        i.setTitle(cfg.title || '').setIcon(cfg.icon || 'clipboard').setSection(key);
+        i.onClick((evt) => {
+          const sub = new Menu();
+          if (typeof sub.setUseNativeMenu === 'function') sub.setUseNativeMenu(false);
+          for (const src of subItems) {
+            const title = (src.titleEl && src.titleEl.textContent) || src.title || '';
+            let icon = '';
+            try {
+              const svg = src.iconEl && src.iconEl.querySelector && src.iconEl.querySelector('svg');
+              const m = svg && (svg.getAttribute('class') || '').match(/(?:^|\s)lucide-([a-z0-9-]+)/);
+              if (m) icon = m[1];
+            } catch (err) { /* без значка */ }
+            sub.addItem((j) => {
+              j.setTitle(title).onClick((e) => { if (typeof src.callback === 'function') src.callback(e); });
+              if (icon) j.setIcon(icon);
+              if (src.disabled) j.setDisabled(true);
+            });
+          }
+          const x = evt && typeof evt.clientX === 'number' ? evt.clientX : window.innerWidth / 2;
+          const y = evt && typeof evt.clientY === 'number' ? evt.clientY : window.innerHeight / 2;
+          const doc = (evt && evt.doc) || document;
+          setTimeout(() => sub.showAtPosition({ x, y }, doc), 0);
+        });
+      });
+    }
   }
 
   // Удаляет пункты меню по названию (regexp) и лишние разделители.

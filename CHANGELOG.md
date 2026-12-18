@@ -2,6 +2,14 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.10.1 — 2026-12-18
+
+- **Mobile context menu fixed.** On iOS and Android, touch-and-hold on a tree row now opens the context menu instead of starting a drag (rows are no longer HTML-draggable on touch devices; drag and drop still works on desktop).
+- The tree menu on mobile is shown as a DOM menu, so section submenus work reliably with Obsidian's native mobile interface.
+- On phones and tablets, **Copy path** now opens as a separate menu on tap with vault path, absolute path and Obsidian URL; on desktop it remains a hover submenu.
+
+*По-русски:* на iOS и Android долгое нажатие на строку дерева снова открывает контекстное меню (перетаскивание осталось на десктопе); меню на мобильных показывается как DOM-меню, а «Копировать путь» открывается отдельным меню по нажатию.
+
 ## 1.10.0 — 2026-12-18
 
 - **Context menu like Obsidian's file explorer.** Right-clicking a note, folder or file in the tree opens the same menu as in the file explorer: open in a new tab / to the right / in a new window, change icon (Iconic/Iconize), duplicate, move file to…, add to bookmarks, merge entire file with…, the Copy path submenu, open in default app, show in Finder, plugin items (Dataview, etc.), rename and delete. For notes, a first group adds the outline actions: **Add sub-note**, New note next to it, Make sub-note of…, Move up one level and Pin. The same menu opens on notes in the Tags and Calendar views (with Zoom in at the top). “Open outline”, “Open local graph”, backlinks, outgoing links, file properties and “Reveal file in navigation” are hidden.
