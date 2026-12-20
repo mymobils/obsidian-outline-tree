@@ -2,6 +2,12 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.11.0 — 2026-12-20
+
+- **Pinned branch path.** When the tree is not zoomed, a fixed line like `⌂ › HOME › NOTES` now sits above the list and shows which folder or branch the open note belongs to. It stays in place while you open notes from that folder, even if the tree is scrolled elsewhere. In the calendar the same pinned line shows the open note's year and month, e.g. `2026 › Декабрь`; clicking the month (or year) opens that branch, and in the month grid it jumps to the note's month. Click the branch name (`NOTES`, `Декабрь`) or any level to zoom into that branch; the home/calendar icon and upper levels lead back up, and `Alt+←` / “Tree: up one level” go one level up from the open note's branch. Can be turned off with the new “Pin the open note’s branch at the top” setting.
+
+*По-русски:* когда дерево не погружено, над списком закреплена строка вида `⌂ › HOME › NOTES` — видно, к какой папке или ветке относится открытая заметка. Она остаётся на месте, пока открываешь заметки из этой папки, даже если дерево прокручено в другое место. В календаре та же строка показывает год и месяц открытой заметки, например `2026 › Декабрь`: клик по месяцу (или году) открывает эту ветку, а в плитке переводит к месяцу заметки. Клик по названию ветки (`NOTES`, `Декабрь`) или по любому уровню погружает в эту ветку; домик/календарь и верхние уровни ведут обратно наверх, а `Alt+←` и команда «Дерево: на уровень выше» поднимают на уровень выше от ветки открытой заметки. Можно выключить новой настройкой «Закрепить ветку открытой заметки сверху».
+
 ## 1.10.1 — 2026-12-18
 
 - **Mobile context menu fixed.** On iOS and Android, touch-and-hold on a tree row now opens the context menu instead of starting a drag (rows are no longer HTML-draggable on touch devices; drag and drop still works on desktop).

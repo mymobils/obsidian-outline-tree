@@ -41,6 +41,7 @@ These are ordinary Obsidian links. They show up in backlinks and the graph, and 
   - empty space: move it to the current level.
 - **Folders** can be dragged the same way, including into each other. Sub-notes move with their parent.
 - **Zoom.** Click a note's bullet (or a folder icon) to show only its branch. Breadcrumbs like `⌂ › Folder › Parent` at the top lead back up. You can also use `Alt+→` / `Alt+←` or “Zoom in” in the context menu.
+- **Pinned branch path.** A fixed line like `⌂ › HOME › NOTES` above the tree stays in place while you open notes from that folder or branch, so you always see where the open note belongs. In the calendar the same line shows the open note's year and month, e.g. `2026 › Декабрь`. Click the branch name (`NOTES`, `Декабрь`) or any level to open that branch; the home/calendar icon and upper levels lead back up (`Alt+←` works too). Can be turned off in the settings.
 - **Parent chain above the note.** An open sub-note shows a “Parent › Sub-note” line above its text; click a parent to open it.
 - **Heading ticks.** The open note's headings appear under it in the tree as small ticks. Click one to jump to that heading.
 - **Subtitles.** Optionally show a description (from the `description` property), the beginning of the text, and tags under each note, separately or together.
@@ -72,6 +73,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 - whether to keep the sub-note list on the parent;
 - headings: only for the open note, for all notes, or hidden;
 - parent chain above the note;
+- pin the open note's branch path at the top of the tree;
 - keep sub-notes in their parent's folder;
 - what to show under the title: description, beginning of text, tags;
 - pure outliner;
@@ -108,6 +110,7 @@ MIT
 - **контекстное меню как в проводнике:** правый клик по заметке, папке или файлу в дереве открывает то же меню, что и в файловом проводнике Obsidian: открыть в новой вкладке / справа / в новом окне, изменить значок (Iconic/Iconize), дублировать, переместить файл в…, добавить в закладки, объединить весь файл с…, подменю «Копировать путь», открыть в приложении по умолчанию, показать в Finder, пункты плагинов (Dataview и др.), переименовать и удалить. У заметок первой группой идут действия дерева: **«Добавить подзаметку»**, «Новая заметка рядом», «Сделать подзаметкой…», «Вынести на уровень выше» и «Закрепить»; то же меню открывается у заметок в режимах тегов и календаря. Пункты «Открыть структуру», «Открыть локальный граф», обратные ссылки, исходящие ссылки, свойства файла и «Показать в файловом менеджере» скрыты. Копирование, вырезание, дублирование, вставка и копирование пути доступны командами — на них можно назначить горячие клавиши; при вставке файла спрашивается новое имя, перед копированием папки с содержимым — подтверждение, а вырезанный файл удаляется только после успешной вставки;
 - перетаскивать заметки и папки: выше, ниже, внутрь заметки (сделать подзаметкой) или в папку;
 - погружаться в ветку кликом по точке-маркеру, с путём `⌂ › Папка › Родитель` сверху;
+- видеть сверху закреплённый путь к ветке открытой заметки, например `⌂ › HOME › NOTES`, а в календаре — год и месяц открытой заметки, например `2026 › Декабрь`: он остаётся на месте, пока открыты заметки из этой папки; клик по названию ветки (`NOTES`, `Декабрь`) или по любому уровню открывает эту ветку, домик/календарь и верхние уровни ведут обратно наверх (`Alt+←` тоже работает); можно выключить в настройках;
 - показывать цепочку родителей над открытой подзаметкой;
 - показывать заголовки открытой заметки в дереве как засечки, с переходом по клику;
 - показывать под названием описание, начало текста и теги;

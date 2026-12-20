@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   hiddenFiles: 'png, jpg, jpeg, gif, webp, svg, bmp, heic, pdf, mp3, m4a, wav, ogg, mp4, mov, webm',
   headings: 'active',       // заголовки-засечки: 'active' — у открытой заметки, 'all' — у всех, 'none'
   noteBreadcrumbs: true,    // цепочка родителей над открытой заметкой
+  pinBranch: true,          // ветка открытой заметки закреплена сверху деревом
   subDescription: false,    // под названием: описание из свойства
   subTags: false,           // под названием: теги
   subPreview: false,        // под названием: начало текста
@@ -134,6 +135,7 @@ const STRINGS = {
     newSubNote: 'Add sub-note',
     upLevelKey: 'Up one level (Alt+←)',
     upLevel: 'Up one level',
+    openBranch: 'Open branch “{name}”',
 
     setLang: 'Language',
     setLangDesc: 'Interface language. Command names change after Obsidian restarts.',
@@ -151,6 +153,8 @@ const STRINGS = {
     optNone: 'Don’t show',
     setCrumbs: 'Parent chain above the note',
     setCrumbsDesc: 'An open sub-note shows a “Parent › Sub-note” line above its text; click a parent to open it.',
+    setPinBranch: 'Pin the open note’s branch at the top',
+    setPinBranchDesc: 'A fixed path like “⌂ › HOME › NOTES” above the tree (or “[calendar] › 2026 › December” in the calendar) shows which folder or branch the open note belongs to. Click the branch name (or any level) to open that branch.',
     setKeep: 'Keep sub-notes with their parent',
     setKeepDesc: 'When a note moves to another folder, its sub-notes move with it.',
     setAddLink: 'Add a link in the parent note',
@@ -331,6 +335,7 @@ const STRINGS = {
     newSubNote: 'Добавить подзаметку',
     upLevelKey: 'На уровень выше (Alt+←)',
     upLevel: 'На уровень выше',
+    openBranch: 'Открыть ветку «{name}»',
 
     setLang: 'Язык',
     setLangDesc: 'Язык интерфейса. Названия команд поменяются после перезапуска Obsidian.',
@@ -348,6 +353,8 @@ const STRINGS = {
     optNone: 'Не показывать',
     setCrumbs: 'Цепочка родителей над заметкой',
     setCrumbsDesc: 'Над открытой подзаметкой видна строка «Родитель › Подзаметка»; по родителю можно кликнуть.',
+    setPinBranch: 'Закрепить ветку открытой заметки сверху',
+    setPinBranchDesc: 'Над деревом постоянно виден путь вида «⌂ › HOME › NOTES» (а в календаре — «[календарь] › 2026 › Декабрь») — к какой папке или ветке относится открытая заметка. Клик по названию ветки (или по любому уровню) открывает эту ветку.',
     setKeep: 'Держать подзаметки рядом с родителем',
     setKeepDesc: 'При перемещении заметки в другую папку её подзаметки переезжают вместе с ней.',
     setAddLink: 'Добавлять ссылку в родительскую заметку',
@@ -795,7 +802,59 @@ class OutlineTreeView extends ItemView {
       const from = this.base;
       this.zoomTo(this.base.parent);
       this.select(from.id, true);
+      return;
     }
+    // без погружения стрелка ведёт на уровень выше от ветки открытой заметки
+    if (!this.groupMode && this.plugin.settings.pinBranch) {
+      const branch = this.activeBranch();
+      if (branch && branch.parent) {
+        const from = branch;
+        if (branch.parent === this.tree.root) {
+          // выше — всё хранилище: показываем его с начала, оставляя ветку выделенной
+          this.zoomTo(null);
+          this.select(from.id, false);
+          if (this.listEl) this.listEl.scrollTop = 0;
+        } else {
+          this.zoomTo(branch.parent);
+          this.select(from.id, true);
+        }
+      }
+    }
+  }
+
+  activeNoteNode() {
+    if (!this.tree || !this.activeId) return null;
+    const direct = this.tree.nodes.get(this.activeId);
+    if (direct && !direct.isGroup) return direct;
+    for (const n of this.tree.nodes.values()) if (n.fileId === this.activeId) return n;
+    return null;
+  }
+
+  // ветка, в которой лежит открытая заметка: её родитель в дереве (папка или родительская заметка)
+  activeBranch() {
+    if (this.groupMode || !this.tree || !this.activeId) return null;
+    const n = this.activeNoteNode();
+    if (!n || !n.parent || n.parent === this.tree.root) return null;
+    return n.parent;
+  }
+
+  // календарная ветка открытой заметки: год и месяц, в котором она стоит
+  activeCalendarBranch() {
+    if (!this.calMode || !this.tree || !this.activeId) return null;
+    const note = this.activeNoteNode();
+    if (!note) return null;
+    let day = null;
+    let month = note.parent;
+    if (month && month.isCal && month.level === 'day') {
+      day = month;
+      month = month.parent;
+    }
+    while (month && !(month.isCal && month.level === 'month')) month = month.parent;
+    if (!month) return null;
+    let year = month.parent;
+    while (year && !(year.isCal && year.level === 'year')) year = year.parent;
+    if (!year) return null;
+    return { year, month, day };
   }
 
   async onOpen() {
@@ -918,11 +977,28 @@ class OutlineTreeView extends ItemView {
 
   renderZoomHeader() {
     const el = this.zoomEl;
+    if (!el || !this.tree) return;
     el.empty();
     const base = this.base;
     const root = this.tree.root;
-    el.toggleClass('is-hidden', base === root);
-    if (base === root) return;
+    // без погружения сверху закреплён путь к ветке открытой заметки: ⌂ › HOME › NOTES или 2026 › Декабрь
+    if (base === root) {
+      if (!this.plugin.settings.pinBranch) {
+        el.toggleClass('is-hidden', true);
+        return;
+      }
+      if (this.calMode) {
+        const branch = this.activeCalendarBranch();
+        el.toggleClass('is-hidden', !branch);
+        if (branch) this.renderPinnedCalendar(branch);
+        return;
+      }
+      const branch = !this.groupMode ? this.activeBranch() : null;
+      el.toggleClass('is-hidden', !branch);
+      if (branch) this.renderPinnedBranch(branch, root);
+      return;
+    }
+    el.toggleClass('is-hidden', false);
 
     // одна строка: ⌂ › родитель › Текущая ветка   [+] [↖]
     const line = el.createDiv('ot-zoom-line');
@@ -957,6 +1033,77 @@ class OutlineTreeView extends ItemView {
     const up = actions.createSpan({ cls: 'clickable-icon', attr: { 'aria-label': t('upLevelKey') } });
     setIcon(up, 'arrow-up-left');
     up.addEventListener('click', () => this.zoomOut());
+  }
+
+  // закреплённая строка пути к ветке открытой заметки (когда дерево не погружено)
+  renderPinnedBranch(branch, root) {
+    const line = this.zoomEl.createDiv('ot-zoom-line');
+    const chain = [];
+    for (let p = branch; p && p !== root; p = p.parent) chain.unshift(p);
+
+    const home = line.createSpan({ cls: 'ot-crumb', attr: { 'aria-label': t('wholeVault') } });
+    setIcon(home, 'home');
+    home.addEventListener('click', () => {
+      this.zoomTo(null);
+      if (this.listEl) this.listEl.scrollTop = 0;
+    });
+    line.createSpan({ cls: 'ot-crumb-sep', text: '›' });
+
+    chain.forEach((n, i) => {
+      const current = i === chain.length - 1;
+      const name = nodeName(n);
+      const c = line.createSpan({
+        cls: current ? 'ot-crumb ot-branch-title' : 'ot-crumb',
+        text: name,
+        attr: current ? { 'aria-label': t('openBranch', { name }) } : {},
+      });
+      c.addEventListener('click', () => {
+        this.zoomTo(n);
+        if (this.listEl) this.listEl.scrollTop = 0;
+      });
+      if (!current) line.createSpan({ cls: 'ot-crumb-sep', text: '›' });
+    });
+  }
+
+  // закреплённый путь к ветке открытой заметки в календаре: [календарь] › 2026 › Декабрь
+  renderPinnedCalendar({ year, month, day }) {
+    const line = this.zoomEl.createDiv('ot-zoom-line');
+    const rootCrumb = line.createSpan({ cls: 'ot-crumb', attr: { 'aria-label': t('calAll') } });
+    if (this.calKind === 'mtime') setCalendarPenIcon(rootCrumb);
+    else setIcon(rootCrumb, 'calendar');
+    rootCrumb.addEventListener('click', () => {
+      this.zoomTo(null);
+      if (this.listEl) this.listEl.scrollTop = 0;
+    });
+    line.createSpan({ cls: 'ot-crumb-sep', text: '›' });
+
+    const yearCrumb = line.createSpan({ cls: 'ot-crumb', text: year.name });
+    yearCrumb.addEventListener('click', () => this.openCalendarBranch(year, { year, month, day }));
+    line.createSpan({ cls: 'ot-crumb-sep', text: '›' });
+
+    const monthTitle = line.createSpan({
+      cls: 'ot-crumb ot-branch-title',
+      text: month.name,
+      attr: { 'aria-label': t('openBranch', { name: month.name }) },
+    });
+    monthTitle.addEventListener('click', () => this.openCalendarBranch(month, { year, month, day }));
+  }
+
+  // переход к календарной ветке: в списке — погружение, в плитке — показ её месяца
+  openCalendarBranch(node, branch) {
+    if (this.calMode && this.calView === 'grid') {
+      const monthNode = node.level === 'month' ? node : branch && branch.month;
+      if (!monthNode) return;
+      this.calMonth = monthNode.id.replace(/^cal:/, '');
+      if (branch && branch.day) this.calDay = branch.day.id.replace(/^cal:/, '');
+      else if (!this.calDay || !this.calDay.startsWith(this.calMonth + '-')) this.calDay = this.calMonth + '-01';
+      this.selectedId = null;
+      this.render();
+      if (this.listEl) this.listEl.scrollTop = 0;
+      return;
+    }
+    this.zoomTo(node);
+    if (this.listEl) this.listEl.scrollTop = 0;
   }
 
   // заголовки заметки — «засечки», по клику переход к месту в основном окне
@@ -1233,6 +1380,7 @@ class OutlineTreeView extends ItemView {
     if (this.activeId) {
       this.listEl.querySelectorAll(`.ot-row[data-fid="${CSS.escape(this.activeId)}"]`).forEach((r) => r.addClass('is-active'));
     }
+    this.renderZoomHeader();
   }
 
   // auto — вызов при открытии заметки: если её строка уже видна на экране, только выделяем, ничего не двигая
@@ -1603,6 +1751,14 @@ class OutlineTreeSettingTab extends PluginSettingTab {
       .setDesc(t('setCrumbsDesc'))
       .addToggle((t) => t.setValue(s.noteBreadcrumbs).onChange((v) => {
         s.noteBreadcrumbs = v;
+        this.plugin.saveSettings();
+      }));
+
+    new Setting(containerEl)
+      .setName(t('setPinBranch'))
+      .setDesc(t('setPinBranchDesc'))
+      .addToggle((t) => t.setValue(s.pinBranch).onChange((v) => {
+        s.pinBranch = v;
         this.plugin.saveSettings();
       }));
 

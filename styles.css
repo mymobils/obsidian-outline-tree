@@ -740,6 +740,17 @@ body.ot-hide-guides .ot-item > .ot-row > .ot-icon::after {
   color: var(--text-normal);
 }
 
+/* название открытой ветки в закреплённой строке — кликабельное */
+.ot-crumb.ot-branch-title {
+  max-width: 220px;
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.ot-crumb.ot-branch-title:hover {
+  color: var(--text-accent);
+}
+
 .ot-crumb-sep {
   color: var(--text-faint);
 }
