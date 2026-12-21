@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = {
   calCreatedKey: 'created',  // календарь: свойство с датой создания (пусто — дата файла)
   calModifiedKey: 'modified', // календарь: свойство с датой изменения
   calFileDates: true,       // заметки без свойства ставить по дате файла
+  calGridSticky: true,      // сетка календаря закреплена сверху при прокрутке заметок дня
   autoReveal: false,        // дерево само показывает открытую заметку
 };
 
@@ -58,6 +59,45 @@ function compileHidden(text) {
     }
   }
   return rules;
+}
+
+// тег под курсором в заметке: в режиме чтения — ссылка .tag, в редакторе — token .cm-hashtag
+// папка в хлебных крошках заголовка вкладки Obsidian: DAILY › 2026 › декабрь
+function clickedFolderCrumb(target) {
+  if (!(target instanceof Element)) return null;
+  const crumb = target.closest('.view-header-breadcrumb');
+  if (!crumb) return null;
+  const box = crumb.closest('.view-header-title-parent') || crumb.parentElement;
+  if (!box) return null;
+  const crumbs = Array.from(box.querySelectorAll('.view-header-breadcrumb'));
+  const idx = crumbs.indexOf(crumb);
+  if (idx < 0) return null;
+  const parts = crumbs.slice(0, idx + 1).map((c) => c.textContent.trim()).filter(Boolean);
+  return parts.length ? parts.join('/') : null;
+}
+
+function clickedTag(target) {
+  if (!(target instanceof Element)) return null;
+  const anchor = target.closest('a.tag');
+  if (anchor) return anchor.textContent.replace(/^#+/, '').trim();
+  // теги в свойствах заметки (frontmatter)
+  if (target.closest('.multi-select-pill-remove-button')) return null;
+  const pill = target.closest('.metadata-property-value[data-property-type="tags"] .multi-select-pill');
+  if (pill) {
+    const content = pill.querySelector('.multi-select-pill-content') || pill;
+    return content.textContent.replace(/^#+/, '').trim();
+  }
+  const part = target.closest('.cm-hashtag');
+  if (!part) return null;
+  let first = part;
+  while (first.previousElementSibling && first.previousElementSibling.classList.contains('cm-hashtag')) {
+    first = first.previousElementSibling;
+  }
+  let text = '';
+  for (let el = first; el && el.classList.contains('cm-hashtag'); el = el.nextElementSibling) {
+    text += el.textContent;
+  }
+  return text.replace(/^#+/, '').trim();
 }
 
 const idOf = (af) => (af instanceof TFolder ? 'folder:' : 'file:') + af.path;
@@ -107,7 +147,7 @@ const STRINGS = {
     calAll: 'Whole calendar',
     calNoDay: 'No day',
     calList: 'List',
-    calGrid: 'Month grid',
+    calGrid: 'Grid',
     calPrev: 'Previous month',
     calNext: 'Next month',
     calToday: 'Go to today',
@@ -175,6 +215,8 @@ const STRINGS = {
     setCalModifiedKeyDesc: 'The same for modified notes, for example modified: 2026-12-12.',
     setCalFileDates: 'Notes without the property',
     setCalFileDatesDesc: 'Place them by the file’s date. When off, such notes are not shown in the calendar.',
+    setCalGridSticky: 'Keep the month grid in place',
+    setCalGridStickyDesc: 'In Grid view, keep the month grid at the top while scrolling the selected day’s notes.',
     setDescKey: 'Description property',
     setDescKeyDesc: 'Which property holds the note’s description.',
     setPreviewLen: 'Preview length',
@@ -307,7 +349,7 @@ const STRINGS = {
     calAll: 'Весь календарь',
     calNoDay: 'Без числа',
     calList: 'Список',
-    calGrid: 'Плитка',
+    calGrid: 'Сетка',
     calPrev: 'Предыдущий месяц',
     calNext: 'Следующий месяц',
     calToday: 'К сегодняшнему дню',
@@ -375,6 +417,8 @@ const STRINGS = {
     setCalModifiedKeyDesc: 'То же для изменённых заметок, например modified: 2026-12-12.',
     setCalFileDates: 'Заметки без свойства',
     setCalFileDatesDesc: 'Ставить их по дате файла. Если выключено, такие заметки в календаре не показываются.',
+    setCalGridSticky: 'Фиксировать календарь-сетку',
+    setCalGridStickyDesc: 'В виде «Сетка» календарь месяца остаётся сверху, пока листаешь заметки выбранного дня.',
     setDescKey: 'Свойство с описанием',
     setDescKeyDesc: 'Из какого свойства брать описание заметки.',
     setPreviewLen: 'Длина превью',
@@ -882,7 +926,7 @@ class OutlineTreeView extends ItemView {
     mb.tags = this.headerButton(btns, 'tags', t('modeTags'), () => this.setMode('tags'));
     mb.calendar = this.headerButton(btns, 'calendar', '', () => this.setMode('calendar'));
     for (const m in mb) mb[m].addClass('ot-mode-btn');
-    // в календаре справа от его кнопки — выбор вида: список или плитка
+    // в календаре справа от его кнопки — выбор вида: список или сетка
     this.calSwitch = btns.createDiv('ot-cal-switch');
     this.calViewButtons = {};
     for (const [view, icon, label] of [['list', 'list', t('calList')], ['grid', 'layout-grid', t('calGrid')]]) {
@@ -894,6 +938,8 @@ class OutlineTreeView extends ItemView {
     this.updateModeButton();
 
     this.zoomEl = el.createDiv('ot-zoom');
+    // закреплённая сетка календаря: вне прокручиваемого списка заметок дня
+    this.calGridEl = el.createDiv('ot-cal-grid-host is-hidden');
     this.listEl = el.createDiv({ cls: 'ot-list', attr: { tabindex: '0' } });
     this.bindEvents();
     this.render();
@@ -947,12 +993,18 @@ class OutlineTreeView extends ItemView {
     this.visible = [];
     const active = this.app.workspace.getActiveFile();
     this.activeId = active ? idOf(active) : null;
-    this.listEl.toggleClass('ot-cal-grid-mode', this.calMode && this.calView === 'grid');
-    if (this.calMode && this.calView === 'grid') {
+    const gridMode = this.calMode && this.calView === 'grid';
+    const stickyGrid = gridMode && this.plugin.settings.calGridSticky !== false;
+    this.listEl.toggleClass('ot-cal-grid-mode', gridMode);
+    if (this.calGridEl) {
+      this.calGridEl.empty();
+      this.calGridEl.toggleClass('is-hidden', !stickyGrid);
+    }
+    if (gridMode) {
       this.zoomId = null;
       this.base = tree.root;
       this.renderZoomHeader();
-      this.renderMonthGrid(tree);
+      this.renderMonthGrid(tree, stickyGrid ? this.calGridEl : this.listEl);
       this.listEl.scrollTop = scroll;
       return;
     }
@@ -978,6 +1030,12 @@ class OutlineTreeView extends ItemView {
   renderZoomHeader() {
     const el = this.zoomEl;
     if (!el || !this.tree) return;
+    // в виде «Сетка» строка с веткой не нужна и только занимает место
+    if (this.calMode && this.calView === 'grid') {
+      el.empty();
+      el.toggleClass('is-hidden', true);
+      return;
+    }
     el.empty();
     const base = this.base;
     const root = this.tree.root;
@@ -1284,9 +1342,9 @@ class OutlineTreeView extends ItemView {
     }
   }
 
-  // плитка: месяц сеткой (всегда 6 недель); под числом закрашенная точка — ежедневная заметка,
+  // сетка: месяц (всегда 6 недель); под числом закрашенная точка — ежедневная заметка,
   // колечко — другие заметки этого дня; ниже сетки — заметки выбранного дня
-  renderMonthGrid(tree) {
+  renderMonthGrid(tree, gridHost) {
     const plugin = this.plugin;
     const keyOf = dayKey;
     const todayKey = keyOf(new Date());
@@ -1301,7 +1359,7 @@ class OutlineTreeView extends ItemView {
     const kidsOf = (key) => { const n = tree.nodes.get('cal:' + key); return n ? n.children : []; };
     const goMonth = (d) => { this.calMonth = d.getFullYear() + '-' + pad2(d.getMonth() + 1); };
 
-    const wrap = this.listEl.createDiv('ot-cal-grid-wrap');
+    const wrap = (gridHost || this.listEl).createDiv('ot-cal-grid-wrap');
     const head = wrap.createDiv('ot-cal-head');
     const first = new Date(y, m - 1, 1);
     head.createDiv({ cls: 'ot-cal-title', text: cap(new Intl.DateTimeFormat(lang, { month: 'short' }).format(first)) + ' ' + y });
@@ -1837,6 +1895,13 @@ class OutlineTreeSettingTab extends PluginSettingTab {
         s.calFileDates = v;
         this.plugin.saveSettings();
       }));
+    new Setting(containerEl)
+      .setName(t('setCalGridSticky'))
+      .setDesc(t('setCalGridStickyDesc'))
+      .addToggle((x) => x.setValue(s.calGridSticky !== false).onChange((v) => {
+        s.calGridSticky = v;
+        this.plugin.saveSettings();
+      }));
 
     new Setting(containerEl).setName(t('hSlots')).setHeading();
     new Setting(containerEl).setDesc(t('slotsDesc'));
@@ -1917,6 +1982,27 @@ module.exports = class OutlineTreePlugin extends Plugin {
     this.settingTab = new OutlineTreeSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
     this.registerCommands();
+    // клик по тегу в заметке открывает режим тегов плагина на этом теге
+    this.registerDomEvent(window, 'click', (evt) => {
+      if (evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;
+      if (!(evt.target instanceof Element)) return;
+      // теги в самой панели плагина не перехватываем
+      if (evt.target.closest('.ot-view')) return;
+      const folder = clickedFolderCrumb(evt.target);
+      if (folder) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        evt.stopImmediatePropagation();
+        this.openFolderView(folder);
+        return;
+      }
+      const tag = clickedTag(evt.target);
+      if (!tag) return;
+      evt.preventDefault();
+      evt.stopPropagation();
+      evt.stopImmediatePropagation();
+      this.openTagView(tag);
+    }, true);
 
     this.app.workspace.onLayoutReady(() => {
       const { vault, metadataCache, workspace } = this.app;
@@ -2014,6 +2100,31 @@ module.exports = class OutlineTreePlugin extends Plugin {
     }
     workspace.revealLeaf(leaf);
     return leaf;
+  }
+
+  // открыть вид «Теги» и погрузиться в нажатый тег
+  async openTagView(rawTag) {
+    const tag = String(rawTag || '').replace(/^#+/, '').replace(/\/+$/, '').trim();
+    if (!tag) return;
+    const leaf = await this.activateView();
+    const view = leaf && leaf.view;
+    if (!(view instanceof OutlineTreeView)) return;
+    view.setMode('tags');
+    const node = this.buildTagTree().nodes.get('tag:' + tag.toLowerCase());
+    if (node) view.zoomTo(node);
+    else view.zoomTo(null);
+  }
+
+  // открыть вид «Заметки» и погрузиться в выбранную папку
+  async openFolderView(rawPath) {
+    const path = normalizePath(String(rawPath || '').trim());
+    if (!path) return;
+    const leaf = await this.activateView();
+    const view = leaf && leaf.view;
+    if (!(view instanceof OutlineTreeView)) return;
+    view.setMode('tree');
+    const node = this.buildTree().nodes.get('folder:' + path);
+    if (node) view.zoomTo(node);
   }
 
   registerCommands() {

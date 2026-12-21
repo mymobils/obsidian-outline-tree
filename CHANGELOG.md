@@ -2,6 +2,14 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.12.0 — 2026-12-21
+
+- **Calendar Grid view.** The second calendar view is now called “Grid” instead of “Tiles” (“Сетка” in Russian). A new **Keep the month grid in place** setting (on by default) keeps the month grid at the top while you scroll the selected day’s notes. The pinned branch line (`⌂ › 2026 › Декабрь`) is hidden in Grid view so the calendar gets the space.
+- **Tag clicks open the plugin’s Tags view.** Clicking a tag in a note — in reading view, the editor, or the note’s `tags` property — now opens Outline Tree in the Tags view, zoomed into that tag, instead of opening Obsidian search.
+- **Folder clicks in the note header open the outline.** Clicking a folder in Obsidian’s breadcrumb path above an open note, such as `DAILY › 2026 › декабрь`, now opens Outline Tree in the Notes view, zoomed into that folder.
+
+*По-русски:* второй вид календаря переименован из «Плитки» в **«Сетку»**. Новая настройка **«Фиксировать календарь-сетку»** (включена по умолчанию) оставляет календарь месяца сверху, пока листаешь заметки выбранного дня; закреплённая строка ветки (`⌂ › 2026 › Декабрь`) в сетке скрыта, чтобы не занимать место. Клик по тегу в заметке — в режиме чтения, в редакторе или в свойстве `tags` — открывает вид плагина «Теги», сразу погружённый в этот тег, вместо поиска Obsidian. Клик по папке в хлебных крошках над заметкой, например `DAILY › 2026 › декабрь`, открывает вид «Заметки», погружённый в эту папку.
+
 ## 1.11.0 — 2026-12-20
 
 - **Pinned branch path.** When the tree is not zoomed, a fixed line like `⌂ › HOME › NOTES` now sits above the list and shows which folder or branch the open note belongs to. It stays in place while you open notes from that folder, even if the tree is scrolled elsewhere. In the calendar the same pinned line shows the open note's year and month, e.g. `2026 › Декабрь`; clicking the month (or year) opens that branch, and in the month grid it jumps to the note's month. Click the branch name (`NOTES`, `Декабрь`) or any level to zoom into that branch; the home/calendar icon and upper levels lead back up, and `Alt+←` / “Tree: up one level” go one level up from the open note's branch. Can be turned off with the new “Pin the open note’s branch at the top” setting.

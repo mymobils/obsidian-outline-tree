@@ -1434,7 +1434,17 @@ body.ot-hide-guides .ot-day-notes > .ot-item > .ot-row::after {
   background-color: var(--background-primary);
 }
 
-/* ---------- календарь плиткой ---------- */
+/* ---------- календарь сеткой ---------- */
+.ot-cal-grid-host {
+  flex: 0 0 auto;
+  padding: 4px 8px 0 14px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ot-cal-grid-host.is-hidden {
+  display: none;
+}
+
 .ot-cal-grid-wrap {
   padding: 2px 2px 4px;
 }
