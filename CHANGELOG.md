@@ -2,6 +2,12 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.12.1 — 2026-12-23
+
+- **Tag taps open the plugin’s Tags view on mobile.** Tapping a tag in a note — in reading view, the editor, or the note’s `tags` property — on iOS and Android now opens Outline Tree in the Tags view, zoomed into that tag, instead of opening Obsidian search. Swiping and long-press are not intercepted.
+
+*По-русски:* на iOS и Android нажатие на тег в заметке — в режиме чтения, в редакторе или в свойстве `tags` — теперь открывает вид плагина «Теги», сразу погружённый в этот тег, вместо поиска Obsidian. Свайп и долгое нажатие не перехватываются.
+
 ## 1.12.0 — 2026-12-21
 
 - **Calendar Grid view.** The second calendar view is now called “Grid” instead of “Tiles” (“Сетка” in Russian). A new **Keep the month grid in place** setting (on by default) keeps the month grid at the top while you scroll the selected day’s notes. The pinned branch line (`⌂ › 2026 › Декабрь`) is hidden in Grid view so the calendar gets the space.

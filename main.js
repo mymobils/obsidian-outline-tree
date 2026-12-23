@@ -1929,25 +1929,74 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     this.settingTab = new OutlineTreeSettingTab(this.app, this);
     this.addSettingTab(this.settingTab);
     this.registerCommands();
-    this.registerDomEvent(window, "click", (evt) => {
-      if (evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;
-      if (!(evt.target instanceof Element)) return;
-      if (evt.target.closest(".ot-view")) return;
-      const folder = clickedFolderCrumb(evt.target);
-      if (folder) {
-        evt.preventDefault();
-        evt.stopPropagation();
-        evt.stopImmediatePropagation();
-        this.openFolderView(folder);
-        return;
-      }
-      const tag = clickedTag(evt.target);
-      if (!tag) return;
+    const matchTagOrCrumb = (target) => {
+      if (!(target instanceof Element)) return null;
+      if (target.closest(".ot-view")) return null;
+      const folder = clickedFolderCrumb(target);
+      if (folder) return { folder };
+      const tag = clickedTag(target);
+      return tag ? { tag } : null;
+    };
+    const openTagOrCrumb = (m) => {
+      if (m.folder) this.openFolderView(m.folder);
+      else if (m.tag) this.openTagView(m.tag);
+    };
+    const stopEvent = (evt) => {
       evt.preventDefault();
       evt.stopPropagation();
       evt.stopImmediatePropagation();
-      this.openTagView(tag);
+    };
+    const hasModifier = (evt) => evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey;
+    let touchHit = null;
+    let touchHandledAt = 0;
+    this.registerDomEvent(window, "touchstart", (evt) => {
+      touchHit = null;
+      if (evt.touches.length !== 1) return;
+      const touch = evt.touches[0];
+      const match = matchTagOrCrumb(evt.target);
+      if (!touch || !match) return;
+      touchHit = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: Date.now(), match };
+    }, { capture: true, passive: true });
+    this.registerDomEvent(window, "touchmove", (evt) => {
+      if (!touchHit) return;
+      const id = touchHit.id;
+      const t2 = Array.from(evt.changedTouches).find((x) => x.identifier === id) || Array.from(evt.touches).find((x) => x.identifier === id);
+      if (!t2) return;
+      if (Math.hypot(t2.clientX - touchHit.x, t2.clientY - touchHit.y) > 10) touchHit = null;
+    }, { capture: true, passive: true });
+    this.registerDomEvent(window, "touchcancel", (evt) => {
+      if (!touchHit) return;
+      if (Array.from(evt.changedTouches).some((t2) => t2.identifier === touchHit.id)) touchHit = null;
+    }, { capture: true, passive: true });
+    this.registerDomEvent(window, "touchend", (evt) => {
+      const hit = touchHit;
+      touchHit = null;
+      if (!hit) return;
+      const t2 = Array.from(evt.changedTouches).find((x) => x.identifier === hit.id);
+      if (!t2) return;
+      if (Date.now() - hit.at > 600 || Math.hypot(t2.clientX - hit.x, t2.clientY - hit.y) > 10) return;
+      stopEvent(evt);
+      touchHandledAt = Date.now();
+      openTagOrCrumb(hit.match);
+    }, { capture: true, passive: false });
+    this.registerDomEvent(window, "click", (evt) => {
+      if (hasModifier(evt)) return;
+      const match = matchTagOrCrumb(evt.target);
+      if (!match) return;
+      stopEvent(evt);
+      if (Date.now() - touchHandledAt < 700) return;
+      openTagOrCrumb(match);
     }, true);
+    if (import_obsidian7.Platform && import_obsidian7.Platform.isMobile) {
+      this.registerDomEvent(window, "mousedown", (evt) => {
+        if (hasModifier(evt)) return;
+        const match = matchTagOrCrumb(evt.target);
+        if (!match) return;
+        stopEvent(evt);
+        if (Date.now() - touchHandledAt < 700) return;
+        openTagOrCrumb(match);
+      }, true);
+    }
     this.app.workspace.onLayoutReady(() => {
       const { vault, metadataCache, workspace } = this.app;
       this.registerEvent(vault.on("create", () => this.refresh()));

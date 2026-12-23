@@ -90,26 +90,84 @@ export default class OutlineTreePlugin extends Plugin {
     this.addSettingTab(this.settingTab);
     this.registerCommands();
     // клик по тегу в заметке открывает режим тегов плагина на этом теге
-    this.registerDomEvent(window, 'click', (evt) => {
-      if (evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;
-      if (!(evt.target instanceof Element)) return;
+    type TagOrCrumb = { folder?: string; tag?: string };
+    const matchTagOrCrumb = (target: EventTarget | null): TagOrCrumb | null => {
+      if (!(target instanceof Element)) return null;
       // теги в самой панели плагина не перехватываем
-      if (evt.target.closest('.ot-view')) return;
-      const folder = clickedFolderCrumb(evt.target);
-      if (folder) {
-        evt.preventDefault();
-        evt.stopPropagation();
-        evt.stopImmediatePropagation();
-        this.openFolderView(folder);
-        return;
-      }
-      const tag = clickedTag(evt.target);
-      if (!tag) return;
+      if (target.closest('.ot-view')) return null;
+      const folder = clickedFolderCrumb(target);
+      if (folder) return { folder };
+      const tag = clickedTag(target);
+      return tag ? { tag } : null;
+    };
+    const openTagOrCrumb = (m: TagOrCrumb): void => {
+      if (m.folder) this.openFolderView(m.folder);
+      else if (m.tag) this.openTagView(m.tag);
+    };
+    const stopEvent = (evt: Event): void => {
       evt.preventDefault();
       evt.stopPropagation();
       evt.stopImmediatePropagation();
-      this.openTagView(tag);
+    };
+    const hasModifier = (evt: MouseEvent): boolean => evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey;
+
+    // на мобильных Obsidian открывает поиск по touchend/mousedown ещё до click,
+    // поэтому перехватываем само касание и гасим его до обработчиков Obsidian
+    let touchHit: { id: number; x: number; y: number; at: number; match: TagOrCrumb } | null = null;
+    let touchHandledAt = 0;
+    this.registerDomEvent(window, 'touchstart', (evt) => {
+      touchHit = null;
+      if (evt.touches.length !== 1) return;
+      const touch = evt.touches[0];
+      const match = matchTagOrCrumb(evt.target);
+      if (!touch || !match) return;
+      touchHit = { id: touch.identifier, x: touch.clientX, y: touch.clientY, at: Date.now(), match };
+    }, { capture: true, passive: true });
+    this.registerDomEvent(window, 'touchmove', (evt) => {
+      if (!touchHit) return;
+      const id = touchHit.id;
+      const t = Array.from(evt.changedTouches).find((x) => x.identifier === id)
+        || Array.from(evt.touches).find((x) => x.identifier === id);
+      if (!t) return;
+      if (Math.hypot(t.clientX - touchHit.x, t.clientY - touchHit.y) > 10) touchHit = null;
+    }, { capture: true, passive: true });
+    this.registerDomEvent(window, 'touchcancel', (evt) => {
+      if (!touchHit) return;
+      if (Array.from(evt.changedTouches).some((t) => t.identifier === touchHit!.id)) touchHit = null;
+    }, { capture: true, passive: true });
+    this.registerDomEvent(window, 'touchend', (evt) => {
+      const hit = touchHit;
+      touchHit = null;
+      if (!hit) return;
+      const t = Array.from(evt.changedTouches).find((x) => x.identifier === hit.id);
+      if (!t) return;
+      if (Date.now() - hit.at > 600 || Math.hypot(t.clientX - hit.x, t.clientY - hit.y) > 10) return;
+      stopEvent(evt);
+      touchHandledAt = Date.now();
+      openTagOrCrumb(hit.match);
+    }, { capture: true, passive: false });
+
+    this.registerDomEvent(window, 'click', (evt) => {
+      if (hasModifier(evt)) return;
+      const match = matchTagOrCrumb(evt.target);
+      if (!match) return;
+      stopEvent(evt);
+      // синтетический click после уже обработанного касания не открываем повторно
+      if (Date.now() - touchHandledAt < 700) return;
+      openTagOrCrumb(match);
     }, true);
+
+    // на Android редактор обрабатывает тег на mousedown (совместимость с touch)
+    if (Platform && Platform.isMobile) {
+      this.registerDomEvent(window, 'mousedown', (evt) => {
+        if (hasModifier(evt)) return;
+        const match = matchTagOrCrumb(evt.target);
+        if (!match) return;
+        stopEvent(evt);
+        if (Date.now() - touchHandledAt < 700) return;
+        openTagOrCrumb(match);
+      }, true);
+    }
 
     this.app.workspace.onLayoutReady(() => {
       const { vault, metadataCache, workspace } = this.app;
