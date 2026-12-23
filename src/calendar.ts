@@ -34,7 +34,7 @@ export function formatTime(ts: number): string {
 export function setCalendarPenIcon(el: HTMLElement): void {
   el.empty();
   const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
+  const svg = activeDocument.createElementNS(NS, 'svg');
   const attrs: Record<string, string> = {
     xmlns: NS, width: '24', height: '24', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
     'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
@@ -46,7 +46,7 @@ export function setCalendarPenIcon(el: HTMLElement): void {
     'M16 2v4', 'M8 2v4', 'M3 10h18',
     'M21.878 15.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z',
   ]) {
-    const path = document.createElementNS(NS, 'path');
+    const path = activeDocument.createElementNS(NS, 'path');
     path.setAttribute('d', d);
     svg.appendChild(path);
   }

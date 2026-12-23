@@ -487,89 +487,6 @@ settings:
   opacity: 1;
 }
 
-/* ---------- ветка открытой заметки ----------
-   Во всех видах (заметки, теги, календарь): путь от корня до открытой заметки
-   и линии внутри её ветки — акцентным цветом, сама ветка — на мягком фоне. */
-.ot-list {
-  --ot-path: var(--ot-branch-line, color-mix(in srgb, var(--text-accent) 75%, transparent));
-}
-
-.ot-item:has(> .ot-row.is-active):has(> .ot-children) {
-  border-radius: var(--radius-s);
-  background-color: var(--ot-branch-bg, rgba(var(--mono-rgb-100), 0.05));
-}
-
-/* линии внутри ветки */
-.ot-item:has(> .ot-row.is-active) .ot-children {
-  --ot-line: var(--ot-path);
-}
-
-.ot-item:has(> .ot-row.is-active) .ot-day-notes {
-  --ot-dline: var(--ot-path);
-}
-
-/* путь сверху вниз: линия из-под маркера каждого предка… */
-.ot-item:has(> .ot-children .ot-row.is-active) > .ot-row > .ot-icon::after,
-.ot-item:has(> .ot-row.is-active) > .ot-row > .ot-icon::after {
-  border-left-color: var(--ot-path);
-}
-
-/* …ствол мимо братьев, что стоят выше… */
-.ot-children > :has(~ .ot-item .ot-row.is-active)::after,
-.ot-children > :has(~ .ot-item > .ot-row.is-active)::after,
-.ot-children > :has(~ .ot-day .ot-row.is-active)::after,
-.ot-day-notes > .ot-item:has(~ .ot-item > .ot-row.is-active)::after,
-.ot-day-notes > .ot-item:first-child:has(~ .ot-item > .ot-row.is-active) > .ot-row::after {
-  border-left-color: var(--ot-path);
-}
-
-/* …и колено в саму строку (поверх серого ствола) */
-.ot-children > .ot-item:has(.ot-row.is-active) > .ot-row::before,
-.ot-day-notes > .ot-item + .ot-item:has(> .ot-row.is-active) > .ot-row::before {
-  z-index: 1;
-  top: 0;
-  height: 50%;
-  border-color: var(--ot-path);
-}
-
-/* у строки с подписью колено тоже идёт от самого верха строки, без разрыва */
-.ot-children > .ot-item:has(.ot-row.is-active) > .ot-row.has-sub::before,
-.ot-day-notes > .ot-item + .ot-item:has(> .ot-row.is-active) > .ot-row.has-sub::before {
-  top: 0;
-  height: 12px;
-}
-
-/* метки и значки на пути — тоже акцентом: теги, папки, месяцы, точки и квадраты */
-.ot-item:has(> .ot-children .ot-row.is-active) > .ot-row > .ot-icon,
-.ot-row.is-active > .ot-icon {
-  color: var(--text-accent);
-}
-
-.ot-item:has(> .ot-children .ot-row.is-active) > .ot-row > .ot-icon.ot-bullet::before,
-.ot-row.is-active > .ot-icon.ot-bullet::before {
-  background-color: var(--text-accent);
-}
-
-/* календарь: день с открытой заметкой — плашка обведена, линия месяца до неё акцентная */
-.ot-day:has(.ot-row.is-active) .ot-day-pill {
-  box-shadow: 0 0 0 1.5px var(--text-accent);
-}
-
-.ot-children > .ot-day:has(.ot-row.is-active)::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  left: var(--ot-line-x);
-  top: 0;
-  height: calc(var(--ot-day-gap) + 10px);
-  border-left: 1px solid var(--ot-path);
-  pointer-events: none;
-}
-
-.ot-day-notes > .ot-item:first-child > .ot-row.is-active > .ot-day-pill::after {
-  border-top-color: var(--ot-path);
-}
-
 /* ---------- линии вложенности ----------
    Линия выходит из маркера родителя, идёт вниз и плавно заворачивает
    в маркер каждой подзаметки; у последней подзаметки линия кончается. */
@@ -610,7 +527,7 @@ settings:
   pointer-events: none;
 }
 
-.ot-children > .ot-item > .ot-row:has(> .ot-bullet)::before {
+.ot-children > .ot-item > .ot-row.has-bullet::before {
   width: calc(9px - var(--ot-bullet-size, 6px) / 2 - var(--ot-line-x));
 }
 
@@ -633,7 +550,7 @@ settings:
 
 /* у раскрытого родителя линия выходит из-под маркера;
    если под ним одни заголовки-засечки, линию не рисуем — ей некуда идти */
-.ot-item:has(> .ot-children > .ot-item) > .ot-row > .ot-icon::after {
+.ot-item.has-child-items > .ot-row > .ot-icon::after {
   content: "";
   position: absolute;
   left: 9.5px;
@@ -643,15 +560,15 @@ settings:
   pointer-events: none;
 }
 
-.ot-item:has(> .ot-children > .ot-item) > .ot-row > .ot-icon.ot-bullet::after {
+.ot-item.has-child-items > .ot-row > .ot-icon.ot-bullet::after {
   top: calc(50% + var(--ot-bullet-size, 6px) / 2 + 2px);
 }
 
-.ot-item:has(> .ot-children > .ot-item) > .ot-row.has-sub > .ot-icon::after {
+.ot-item.has-child-items > .ot-row.has-sub > .ot-icon::after {
   top: 22px;
 }
 
-.ot-item:has(> .ot-children > .ot-item) > .ot-row.has-sub > .ot-icon.ot-bullet::after {
+.ot-item.has-child-items > .ot-row.has-sub > .ot-icon.ot-bullet::after {
   top: calc(12px + var(--ot-bullet-size, 6px) / 2 + 2px);
 }
 
@@ -1589,7 +1506,6 @@ textarea.ot-hidden-files {
   align-items: center;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
 }
@@ -1602,4 +1518,89 @@ textarea.ot-hidden-files {
 .ot-view .nav-buttons-container > .ot-header-sep,
 .ot-view .nav-buttons-container > .ot-cal-switch {
   flex: 0 0 auto;
+}
+
+/* ---------- ветка открытой заметки ----------
+   Во всех видах (заметки, теги, календарь): путь от корня до открытой заметки
+   и линии внутри её ветки — акцентным цветом, сама ветка — на мягком фоне.
+   Классы расставляет view.ts (markActivePath), чтобы не использовать :has. */
+.ot-list {
+  --ot-path: var(--ot-branch-line, color-mix(in srgb, var(--text-accent) 75%, transparent));
+}
+
+.ot-item.is-active-item.has-children {
+  border-radius: var(--radius-s);
+  background-color: var(--ot-branch-bg, rgba(var(--mono-rgb-100), 0.05));
+}
+
+/* линии внутри ветки */
+.ot-item.is-active-item .ot-children {
+  --ot-line: var(--ot-path);
+}
+
+.ot-item.is-active-item .ot-day-notes {
+  --ot-dline: var(--ot-path);
+}
+
+/* путь сверху вниз: линия из-под маркера каждого предка… */
+.ot-item.has-active > .ot-row > .ot-icon::after,
+.ot-item.has-active > .ot-row > .ot-icon.ot-bullet::after,
+.ot-item.has-active > .ot-row.has-sub > .ot-icon::after,
+.ot-item.has-active > .ot-row.has-sub > .ot-icon.ot-bullet::after {
+  border-left-color: var(--ot-path);
+}
+
+/* …ствол мимо братьев, что стоят выше… */
+.ot-children > .ot-item.is-before-active::after,
+.ot-children > .ot-day.is-before-active::after,
+.ot-day-notes > .ot-item.is-before-active:not(:last-child)::after,
+.ot-day-notes > .ot-item:first-child.is-before-active > .ot-row::after {
+  border-left-color: var(--ot-path);
+}
+
+/* …и колено в саму строку (поверх серого ствола) */
+.ot-children > .ot-item.has-active > .ot-row::before,
+.ot-day-notes > .ot-item + .ot-item.is-active-item > .ot-row::before {
+  z-index: 1;
+  top: 0;
+  height: 50%;
+  border-color: var(--ot-path);
+}
+
+/* у строки с подписью колено тоже идёт от самого верха строки, без разрыва */
+.ot-children > .ot-item.has-active > .ot-row.has-sub::before,
+.ot-day-notes > .ot-item + .ot-item.is-active-item > .ot-row.has-sub::before {
+  top: 0;
+  height: 12px;
+}
+
+/* метки и значки на пути — тоже акцентом: теги, папки, месяцы, точки и квадраты */
+.ot-item.has-active > .ot-row > .ot-icon,
+.ot-row.is-active > .ot-icon {
+  color: var(--text-accent);
+}
+
+.ot-item.has-active > .ot-row > .ot-icon.ot-bullet::before,
+.ot-row.is-active > .ot-icon.ot-bullet::before {
+  background-color: var(--text-accent);
+}
+
+/* календарь: день с открытой заметкой — плашка обведена, линия месяца до неё акцентная */
+.ot-day.has-active .ot-day-pill {
+  box-shadow: 0 0 0 1.5px var(--text-accent);
+}
+
+.ot-children > .ot-day.has-active::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: var(--ot-line-x);
+  top: 0;
+  height: calc(var(--ot-day-gap) + 10px);
+  border-left: 1px solid var(--ot-path);
+  pointer-events: none;
+}
+
+.ot-day-notes > .ot-item:first-child > .ot-row.is-active > .ot-day-pill::after {
+  border-top-color: var(--ot-path);
 }

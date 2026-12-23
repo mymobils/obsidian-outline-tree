@@ -419,14 +419,13 @@ export function resolveLanguage(choice: string | undefined): Language {
   if (choice === 'en' || choice === 'ru') return choice;
   let lang = '';
   try {
-    // getLanguage() есть в новых версиях Obsidian; в старых язык интерфейса совпадает с локалью moment
-    lang = typeof getLanguage === 'function' ? getLanguage() : moment && moment.locale();
-  } catch (e) {
+    lang = getLanguage() || moment.locale();
+  } catch {
     lang = '';
   }
   return String(lang || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
 }
 export function t(key: string, vars?: Record<string, unknown>): string {
   const s = (STRINGS[LANG] && STRINGS[LANG][key]) || STRINGS.en[key] || key;
-  return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
+  return vars ? s.replace(/\{(\w+)\}/g, (m: string, k: string) => (k in vars ? String(vars[k]) : m)) : s;
 }

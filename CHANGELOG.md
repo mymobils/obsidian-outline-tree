@@ -2,6 +2,12 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.12.2 — 2026-12-23
+
+- **Settings search and cleaner code.** Internal cleanup to pass the Obsidian review scanner: removed deprecated APIs and `:has` CSS selectors, fixed promise handling and unsafe types, and added declarative settings for Obsidian 1.13+ so plugin settings appear in Obsidian’s settings search (older versions keep the same settings screen). Raised `minAppVersion` to 1.8.7 to match the Obsidian APIs the plugin already uses.
+
+*По-русски:* внутренняя чистка для проверки Obsidian: убраны устаревшие API и CSS-селекторы `:has`, исправлены типы и промисы, добавлены декларативные настройки для Obsidian 1.13+ — настройки плагина теперь находятся через поиск настроек, а на старых версиях экран настроек остаётся прежним. Минимальная версия Obsidian поднята до 1.8.7 — эти API плагин уже использовал.
+
 ## 1.12.1 — 2026-12-23
 
 - **Tag taps open the plugin’s Tags view on mobile.** Tapping a tag in a note — in reading view, the editor, or the note’s `tags` property — on iOS and Android now opens Outline Tree in the Tags view, zoomed into that tag, instead of opening Obsidian search. Swiping and long-press are not intercepted.

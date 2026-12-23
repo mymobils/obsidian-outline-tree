@@ -1,8 +1,8 @@
 {
   "id": "outline-tree",
   "name": "Outline Tree",
-  "version": "1.12.1",
-  "minAppVersion": "1.4.0",
+  "version": "1.12.2",
+  "minAppVersion": "1.8.7",
   "description": "Browse folders and notes as a collapsible outline, calendar and file manager: drag to reorder, nest sub-notes, rename, copy, cut, paste, duplicate and move files and folders.",
   "author": "Anton Maslak",
   "authorUrl": "https://github.com/mymobils",

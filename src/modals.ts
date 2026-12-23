@@ -57,9 +57,14 @@ class ConfirmModal extends Modal {
     this.titleEl.setText(t('confirm'));
     this.contentEl.createEl('p', { text: this.message });
     new Setting(this.contentEl)
-      .addButton((b) => b.setButtonText(t('delete')).setWarning().onClick(() => {
-        this.done = true; this.resolve(true); this.close();
-      }))
+      .addButton((b) => {
+        b.setButtonText(t('delete')).onClick(() => {
+          this.done = true; this.resolve(true); this.close();
+        });
+        const destructive = b as unknown as { setDestructive?: () => void };
+        if (typeof destructive.setDestructive === 'function') destructive.setDestructive();
+        else b.buttonEl.addClass('mod-warning');
+      })
       .addButton((b) => b.setButtonText(t('cancel')).onClick(() => this.close()));
   }
   onClose() {

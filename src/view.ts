@@ -115,12 +115,13 @@ export class OutlineTreeView extends ItemView {
     return s;
   }
 
-  async setState(state: any, result: ViewStateResult): Promise<void> {
-    if (state && (state.mode === 'tags' || state.mode === 'calendar')) this.mode = state.mode;
-    if (state && state.cal === 'mtime') this.calKind = 'mtime';
-    if (state && state.calView === 'grid') this.calView = 'grid';
+  async setState(state: unknown, result: ViewStateResult): Promise<void> {
+    const s = state && typeof state === 'object' ? state as Record<string, unknown> : null;
+    if (s && (s.mode === 'tags' || s.mode === 'calendar')) this.mode = s.mode;
+    if (s && s.cal === 'mtime') this.calKind = 'mtime';
+    if (s && s.calView === 'grid') this.calView = 'grid';
     this.updateModeButton();
-    if (state && 'zoom' in state) this.zoomId = typeof state.zoom === 'string' ? state.zoom : null;
+    if (s && 'zoom' in s) this.zoomId = typeof s.zoom === 'string' ? s.zoom : null;
     await super.setState(state, result);
     this.render();
   }
@@ -300,6 +301,7 @@ export class OutlineTreeView extends ItemView {
       this.renderZoomHeader();
       this.renderMonthGrid(tree, stickyGrid ? this.calGridEl : this.listEl);
       this.listEl.scrollTop = scroll;
+      this.markActivePath();
       return;
     }
 
@@ -319,6 +321,33 @@ export class OutlineTreeView extends ItemView {
     if (base.isGroup) this.renderGroupChildren(base, this.listEl);
     else for (const n of base.children) this.renderNode(n, this.listEl);
     this.listEl.scrollTop = scroll;
+    this.markActivePath();
+  }
+
+  // классы для подсветки ветки открытой заметки без тяжёлых CSS-селекторов :has
+  markActivePath(): void {
+    const list = this.listEl;
+    if (!list) return;
+    list.querySelectorAll('.has-active, .is-active-item, .is-before-active')
+      .forEach((el) => el.removeClass('has-active', 'is-active-item', 'is-before-active'));
+    const activeRows = Array.from(list.querySelectorAll<HTMLElement>('.ot-row.is-active'));
+    for (const row of activeRows) {
+      const owner = row.parentElement;
+      if (owner && owner.classList.contains('ot-item')) owner.addClass('is-active-item');
+      let el: Element | null = row;
+      while (el && el !== list) {
+        if (el.classList.contains('ot-item') || el.classList.contains('ot-day')) el.addClass('has-active');
+        const parent: HTMLElement | null = el.parentElement;
+        if (parent && (parent.classList.contains('ot-children') || parent.classList.contains('ot-day-notes'))) {
+          let sib = el.previousElementSibling;
+          while (sib) {
+            sib.addClass('is-before-active');
+            sib = sib.previousElementSibling;
+          }
+        }
+        el = parent;
+      }
+    }
   }
 
   renderZoomHeader(): void {
@@ -374,7 +403,7 @@ export class OutlineTreeView extends ItemView {
     if ((base.fileId || base.id) === this.activeId) title.addClass('is-active');
     const baseFile = base.af;
     if (isNote(baseFile)) {
-      title.addEventListener('click', (e) => this.app.workspace.getLeaf(Keymap.isModEvent(e)).openFile(baseFile));
+      title.addEventListener('click', (e) => { void this.app.workspace.getLeaf(Keymap.isModEvent(e)).openFile(baseFile); });
     }
     const actions = line.createSpan('ot-zoom-actions');
     if (!this.groupMode && (base.isFolder || isNote(base.af))) {
@@ -383,7 +412,7 @@ export class OutlineTreeView extends ItemView {
         attr: { 'aria-label': base.isFolder ? t('newNoteInFolder') : t('newSubNote') },
       });
       setIcon(add, 'plus');
-      add.addEventListener('click', () => this.plugin.createNote(base));
+      add.addEventListener('click', () => { void this.plugin.createNote(base); });
     }
     const up = actions.createSpan({ cls: 'clickable-icon', attr: { 'aria-label': t('upLevelKey') } });
     setIcon(up, 'arrow-up-left');
@@ -535,6 +564,7 @@ export class OutlineTreeView extends ItemView {
     } else {
       setIcon(icon, 'file');
     }
+    if (icon.classList.contains('ot-bullet')) row.addClass('has-bullet');
 
     const text = row.createDiv('ot-text');
     const titleLine = text.createDiv('ot-title-line');
@@ -570,8 +600,10 @@ export class OutlineTreeView extends ItemView {
     this.visible.push(node);
     if (open) {
       const kids = item.createDiv('ot-children');
+      item.addClass('has-children');
       if (showHeadings && node.af instanceof TFile) this.renderHeadings(node.af, kids);
       for (const c of node.children) this.renderNode(c, kids);
+      if (kids.querySelector(':scope > .ot-item')) item.addClass('has-child-items');
     }
   }
 
@@ -604,7 +636,9 @@ export class OutlineTreeView extends ItemView {
     this.visible.push(node);
     if (open) {
       const kids = item.createDiv('ot-children');
+      item.addClass('has-children');
       this.renderGroupChildren(node, kids);
+      if (kids.querySelector(':scope > .ot-item')) item.addClass('has-child-items');
     }
   }
 
@@ -738,6 +772,7 @@ export class OutlineTreeView extends ItemView {
     if (this.activeId) {
       this.listEl.querySelectorAll(`.ot-row[data-fid="${CSS.escape(this.activeId)}"]`).forEach((r) => r.addClass('is-active'));
     }
+    this.markActivePath();
     this.renderZoomHeader();
   }
 
@@ -810,16 +845,18 @@ export class OutlineTreeView extends ItemView {
 
   bindEvents(): void {
     const list = this.listEl;
+    const asElement = (target: EventTarget | null): Element | null =>
+      target && typeof target === 'object' && 'closest' in target ? target as Element : null;
     const rowOf = (e: MouseEvent | DragEvent): HTMLElement | null =>
-      e.target instanceof Element ? (e.target.closest('.ot-row') as HTMLElement | null) : null;
+      asElement(e.target)?.closest<HTMLElement>('.ot-row') || null;
     const nodeOf = (row: HTMLElement | null): TreeNode | null =>
       (row && this.tree ? this.tree.nodes.get(row.dataset.id || '') || null : null);
 
     this.registerDomEvent(list, 'click', (e) => {
-      const heading = e.target instanceof Element ? (e.target.closest('.ot-heading') as HTMLElement | null) : null;
+      const heading = asElement(e.target)?.closest<HTMLElement>('.ot-heading') || null;
       if (heading) {
         const file = this.app.vault.getAbstractFileByPath(heading.dataset.file || '');
-        if (file instanceof TFile) this.plugin.openHeading(file, Number(heading.dataset.index), Keymap.isModEvent(e));
+        if (file instanceof TFile) void this.plugin.openHeading(file, Number(heading.dataset.index), Keymap.isModEvent(e));
         return;
       }
       const node = nodeOf(rowOf(e));
@@ -834,7 +871,7 @@ export class OutlineTreeView extends ItemView {
       }
       if (t.closest('.ot-add')) {
         e.stopPropagation();
-        this.plugin.createNote(node);
+        void this.plugin.createNote(node);
         return;
       }
       if (t.closest('.ot-toggle')) {
@@ -892,7 +929,7 @@ export class OutlineTreeView extends ItemView {
       dt.effectAllowed = 'copyMove';
       const af = node.af;
       if (!af) return;
-      const text = node.isFolder ? af.path : this.app.fileManager.generateMarkdownLink(af as TFile, '');
+      const text = af instanceof TFile ? this.app.fileManager.generateMarkdownLink(af, '') : af.path;
       dt.setData('text/plain', text);
     });
 
@@ -962,11 +999,11 @@ export class OutlineTreeView extends ItemView {
       }
       if (e.key === 'Tab') {
         e.preventDefault();
-        if (e.shiftKey) p.outdent(node); else p.indent(node);
+        if (e.shiftKey) void p.outdent(node); else void p.indent(node);
         return;
       }
-      if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); p.shift(node, -1); return; }
-      if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); p.shift(node, 1); return; }
+      if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); void p.shift(node, -1); return; }
+      if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); void p.shift(node, 1); return; }
 
       const i = this.visible.indexOf(node);
       switch (e.key) {
@@ -978,12 +1015,13 @@ export class OutlineTreeView extends ItemView {
           e.preventDefault();
           if (i > 0) this.select(this.visible[i - 1]!.id, true);
           break;
-        case 'ArrowRight':
+        case 'ArrowRight': {
           e.preventDefault();
           const nextVisible = this.visible[i + 1];
           if (node.children.length && !p.isExpanded(node)) p.setExpanded(node, true);
           else if (node.children.length && nextVisible) this.select(nextVisible.id, true);
           break;
+        }
         case 'ArrowLeft':
           e.preventDefault();
           if (node.children.length && p.isExpanded(node)) p.setExpanded(node, false);
@@ -1000,7 +1038,7 @@ export class OutlineTreeView extends ItemView {
           break;
         case 'F2':
           e.preventDefault();
-          p.rename(node);
+          void p.rename(node);
           break;
       }
     });

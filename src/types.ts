@@ -141,13 +141,44 @@ export interface HotkeyLike {
   key?: string;
 }
 
+export interface IconicItem {
+  icon?: string | null;
+  color?: string | null;
+}
+
+export interface IconizeItem {
+  iconName?: string | null;
+  iconColor?: string | null;
+}
+
+export interface IconizeIconResult {
+  svgElement?: string | null;
+  svgContent?: string | null;
+}
+
+export interface PeriodicDailyConfig {
+  enabled?: boolean;
+  folder?: string;
+  format?: string;
+}
+
+export interface PluginSettingsLike {
+  daily?: PeriodicDailyConfig;
+  tagIcons?: Record<string, IconicItem>;
+}
+
+export interface PluginInstanceLike {
+  addItem?: (item: Record<string, unknown>) => void;
+  options?: PeriodicDailyConfig;
+}
+
 export interface PluginLike {
-  settings?: Record<string, any>;
-  getFileItem?: (path: string) => any;
-  ruleManager?: { checkRuling?: (kind: string, path: string) => any };
-  getData?: () => Record<string, any>;
-  api?: { getIconByName?: (name: string | null) => any };
-  instance?: Record<string, any>;
+  settings?: PluginSettingsLike;
+  getFileItem?: (path: string) => IconicItem | null | undefined;
+  ruleManager?: { checkRuling?: (kind: string, path: string) => IconicItem | null | undefined };
+  getData?: () => Record<string, string | IconizeItem>;
+  api?: { getIconByName?: (name: string | null) => IconizeIconResult | null | undefined };
+  instance?: PluginInstanceLike;
   addItem?: (item: Record<string, unknown>) => void;
 }
 
