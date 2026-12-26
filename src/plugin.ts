@@ -4,7 +4,7 @@ import {
 } from 'obsidian';
 import type {
   CalendarKind, DateParts, DailyConfig, FileClipboard, Heading, HiddenRule, MenuInternals, MenuItemInternals,
-  IconSpec, Jump, OutlineTreeSettings, PeriodicDailyConfig, PersistedData, PreviewEntry, SortMode, Tree, TreeNode, ViewMode,
+  IconSpec, Jump, OutlineTreeSettings, PeriodicDailyConfig, PersistedData, PreviewEntry, PreviewInFlight, SortMode, Tree, TreeNode, ViewMode,
 } from './types';
 import { VIEW_TYPE, appOf } from './constants';
 import type { DropPos, MoveOpts } from './constants';
@@ -31,14 +31,17 @@ export default class OutlineTreePlugin extends Plugin {
   headingSigs = new Map<string, string>();
   requestSave!: () => void;
   ready = false;
-  requestSync!: () => void;
-  refresh!: () => void;
+  requestSync!: (() => void) & { cancel?: () => void };
+  refresh!: (sync?: boolean) => void;
+  cancelRefresh?: () => void;
   settingTab!: OutlineTreeSettingTab;
-  syncAfterSettings?: () => void;
+  syncAfterSettings?: (() => void) & { cancel?: () => void };
   syncing = false;
   syncAgain = false;
   hiddenRules: HiddenRule[] | null = null;
+  modelRevision = 0;
   previews?: Map<string, PreviewEntry>;
+  previewInFlight = new Map<string, PreviewInFlight>();
   tagSigs?: Map<string, string>;
 
   async onload() {
@@ -79,11 +82,19 @@ export default class OutlineTreePlugin extends Plugin {
     this.requestSave = debounce(() => this.persist(), 400, true);
     this.ready = false;              // true после того, как Obsidian проиндексировал хранилище
     this.requestSync = debounce(() => this.syncChildren(), 800, true);
-    this.refresh = debounce(() => {
+    // Структурное обновление сразу инвалидирует модель, а DOM-отрисовку объединяет.
+    // Визуальные действия больше не запускают полный перескан хранилища и синхронизацию children.
+    let syncPending = false;
+    const flush = debounce(() => {
       this.getViews().forEach((v) => v.render());
       this.updateNoteCrumbs();
-      if (this.ready && this.settings.syncChildren) this.requestSync();
-    }, 120, true);
+      const needSync = syncPending;
+      syncPending = false;
+      if (needSync && this.ready && this.settings.syncChildren) this.requestSync();
+    }, 80, true);
+    this.refresh = (sync = true) => { this.modelRevision++; syncPending ||= sync; flush(); };
+    const flushDebouncer = flush as unknown as { cancel?: () => void };
+    this.cancelRefresh = () => { if (typeof flushDebouncer.cancel === 'function') flushDebouncer.cancel(); };
 
     this.registerView(VIEW_TYPE, (leaf) => new OutlineTreeView(leaf, this));
     this.addRibbonIcon('list-tree', t('viewTitle'), () => this.activateView());
@@ -174,15 +185,17 @@ export default class OutlineTreePlugin extends Plugin {
       const { vault, metadataCache, workspace } = this.app;
       this.registerEvent(vault.on('create', () => this.refresh()));
       // Iconic и Iconize сохраняют иконки в своих data.json — перерисовываем дерево
-      (vault as unknown as { on(name: 'raw', cb: (path: string) => void): EventRef }).on('raw', (path) => {
-        if (/\/plugins\/(iconic|obsidian-icon-folder)\/data\.json$/.test(path)) this.refresh();
-      });
+      this.registerEvent((vault as unknown as { on(name: 'raw', cb: (path: string) => void): EventRef }).on('raw', (path) => {
+        if (/\/plugins\/(iconic|obsidian-icon-folder)\/data\.json$/.test(path)) this.getViews().forEach((v) => v.render());
+      }));
       this.registerEvent(vault.on('delete', (af) => {
         this.remapIds(this.idMapper(af, af.path, null));
+        this.clearFileCaches(af.path, af instanceof TFolder);
         this.refresh();
       }));
       this.registerEvent(vault.on('rename', (af, oldPath) => {
         this.remapIds(this.idMapper(af, oldPath, af.path));
+        this.clearFileCaches(oldPath, af instanceof TFolder);
         if (this.parentSig.has(oldPath)) {
           this.parentSig.set(af.path, this.parentSig.get(oldPath) ?? null);
           this.parentSig.delete(oldPath);
@@ -197,7 +210,8 @@ export default class OutlineTreePlugin extends Plugin {
         const c = this.tagsChanged(file);
         // календарь: поменялась дата в свойстве или заметку изменили — она может переехать в другой день
         const d = this.getViews().some((v) => v.calMode);
-        if (a || b || byTime || c || d) this.refresh();
+        if (a || byTime || c || d) this.refresh(a);
+        else if (b) this.getViews().forEach((v) => v.updateHeadingFor(idOf(file)));
       }));
       const onResolved = metadataCache.on('resolved', () => {
         metadataCache.offref(onResolved);
@@ -213,8 +227,7 @@ export default class OutlineTreePlugin extends Plugin {
         }
       }, 10000));
       this.registerEvent(workspace.on('file-open', (file) => {
-        if (this.settings.headings === 'active') this.refresh();
-        else this.getViews().forEach((v) => v.highlightActive());
+        for (const v of this.getViews()) v.activeFileChanged(file);
         this.updateNoteCrumbs();
         if (this.settings.autoReveal && file) this.getViews().forEach((v) => v.reveal(file, true));
       }));
@@ -246,6 +259,7 @@ export default class OutlineTreePlugin extends Plugin {
   saveSettings(): void {
     this.requestSave();
     this.parentSig.clear();
+    this.modelRevision++;
     this.getViews().forEach((v) => v.render());
     this.updateNoteCrumbs();
     // синхронизацию после правки настроек откладываем, чтобы не переписывать заметки на каждую набранную букву
@@ -321,6 +335,7 @@ export default class OutlineTreePlugin extends Plugin {
       callback: () => {
         this.settings.pureOutliner = !this.settings.pureOutliner;
         this.requestSave();
+        this.modelRevision++;
         this.getViews().forEach((v) => v.render());
       },
     });
@@ -396,8 +411,8 @@ export default class OutlineTreePlugin extends Plugin {
     return before === undefined ? now !== '' : before !== now;
   }
 
-  resolveParent(file: TFile): TFile | null {
-    let s = this.rawParent(file).trim();
+  resolveParent(file: TFile, raw = this.rawParent(file)): TFile | null {
+    let s = raw.trim();
     if (!s) return null;
     const m = s.match(/^\[\[(.+?)\]\]$/);
     if (m) s = m[1]!;
@@ -447,7 +462,8 @@ export default class OutlineTreePlugin extends Plugin {
         const has = !!fm && Object.prototype.hasOwnProperty.call(fm, key);
         const cur = fm ? fm[key] : undefined;
         const curList: unknown[] = Array.isArray(cur) ? cur as unknown[] : typeof cur === 'string' && cur ? [cur] : [];
-        const onlyLinks = curList.every((v) => typeof v === 'string' && /^\s*\[\[[^\]]+\]\]\s*$/.test(v));
+        const onlyLinks = (!has || cur == null || typeof cur === 'string' || Array.isArray(cur))
+          && curList.every((v) => typeof v === 'string' && /^\s*\[\[[^\]]+\]\]\s*$/.test(v));
 
         if (!want.length) {
           if (!has || !onlyLinks) continue;
@@ -457,7 +473,9 @@ export default class OutlineTreePlugin extends Plugin {
           continue; // там что-то своё — не затираем
         }
         try {
+          const expected = JSON.stringify(cur);
           await this.app.fileManager.processFrontMatter(file, (f: Record<string, unknown>) => {
+            if (Object.prototype.hasOwnProperty.call(f, key) !== has || JSON.stringify(f[key]) !== expected) return;
             if (want.length) f[key] = want;
             else delete f[key];
           });
@@ -490,7 +508,7 @@ export default class OutlineTreePlugin extends Plugin {
     this.settings.sortMode = mode;
     this.requestSave();
     this.getViews().forEach((v) => v.updateSortButton());
-    this.refresh();
+    this.refresh(false);
   }
 
   isPinned(id: string): boolean {
@@ -612,7 +630,8 @@ export default class OutlineTreePlugin extends Plugin {
   // превью из кэша без ожидания; undefined — ещё не читали или файл изменился
   cachedPreview(file: TFile): string | undefined {
     const hit = this.previews && this.previews.get(file.path);
-    return hit && file.stat && hit.mtime === file.stat.mtime ? hit.text : undefined;
+    const max = Math.max(20, Number(this.settings.previewLength) || 120);
+    return hit && file.stat && hit.mtime === file.stat.mtime && hit.max === max ? hit.text : undefined;
   }
 
   // дождаться превью, которые сейчас читаются (их появление меняет высоту строк)
@@ -622,27 +641,43 @@ export default class OutlineTreePlugin extends Plugin {
 
   async previewOf(file: TFile): Promise<string> {
     if (!this.previews) this.previews = new Map();
-    const hit = this.previews.get(file.path);
-    if (hit && hit.mtime === file.stat.mtime) return hit.text;
-    let data = await this.app.vault.cachedRead(file);
-    const cache = this.app.metadataCache.getFileCache(file);
-    if (cache && cache.frontmatterPosition) data = data.split('\n').slice(cache.frontmatterPosition.end.line + 1).join('\n');
-    else data = data.replace(/^---\n[\s\S]*?\n---\n?/, '');
-    const text = data
-      .replace(/```[\s\S]*?```/g, ' ')
-      .replace(/%%[\s\S]*?%%/g, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/!\[\[[^\]]*\]\]/g, ' ')
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-      .replace(/^\s*#{1,6}\s+.*$/gm, ' ')
-      .replace(/^\s*>\s?\[![^\]]*\][+-]?/gm, ' ')
-      .replace(/^\s*([-*+]|\d+\.)\s+(\[.\]\s+)?/gm, '')
-      .replace(/^\s*>\s?/gm, '');
-    const clean = cleanHeading(text).replace(/\s+/g, ' ').replace(/\s+([.,;:!?…])/g, '$1').trim();
+    if (!this.previewInFlight) this.previewInFlight = new Map();
+    const path = file.path;
+    const mtime = file.stat.mtime;
     const max = Math.max(20, Number(this.settings.previewLength) || 120);
-    const out = clean.length > max ? clean.slice(0, max).replace(/\s+\S*$/, '') + '…' : clean;
-    this.previews.set(file.path, { mtime: file.stat.mtime, text: out });
-    return out;
+    const hit = this.previews.get(path);
+    if (hit && hit.mtime === mtime && hit.max === max) return hit.text;
+    const pending = this.previewInFlight.get(path);
+    if (pending && pending.mtime === mtime && pending.max === max) return pending.promise;
+    const task = (async () => {
+      let data = await this.app.vault.cachedRead(file);
+      const cache = this.app.metadataCache.getFileCache(file);
+      if (cache && cache.frontmatterPosition) data = data.split('\n').slice(cache.frontmatterPosition.end.line + 1).join('\n');
+      else data = data.replace(/^---\n[\s\S]*?\n---\n?/, '');
+      const text = data
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/%%[\s\S]*?%%/g, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/!\[\[[^\]]*\]\]/g, ' ')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/^\s*#{1,6}\s+.*$/gm, ' ')
+        .replace(/^\s*>\s?\[![^\]]*\][+-]?/gm, ' ')
+        .replace(/^\s*([-*+]|\d+\.)\s+(\[.\]\s+)?/gm, '')
+        .replace(/^\s*>\s?/gm, '');
+      const clean = cleanHeading(text).replace(/\s+/g, ' ').replace(/\s+([.,;:!?…])/g, '$1').trim();
+      const out = clean.length > max ? clean.slice(0, max).replace(/\s+\S*$/, '') + '…' : clean;
+      if (file.path === path && file.stat.mtime === mtime && (Math.max(20, Number(this.settings.previewLength) || 120) === max)) {
+        this.previews!.set(path, { mtime, max, text: out });
+      }
+      return out;
+    })();
+    const entry: PreviewInFlight = { mtime, max, promise: task };
+    this.previewInFlight.set(path, entry);
+    try {
+      return await task;
+    } finally {
+      if (this.previewInFlight.get(path) === entry) this.previewInFlight.delete(path);
+    }
   }
 
   hasSubtitle(): boolean {
@@ -674,6 +709,7 @@ export default class OutlineTreePlugin extends Plugin {
         const job = (async () => {
           try {
             const t = await this.previewOf(file);
+            if (pe.parentElement !== el || !el.isConnected) return;
             pe.setText(t || '');
             pe.toggleClass('is-empty', !t);
             sync();
@@ -700,8 +736,8 @@ export default class OutlineTreePlugin extends Plugin {
     if (!this.hasSubtitle()) return;
     for (const v of this.getViews()) {
       if (!v.listEl) continue;
-      v.listEl.querySelectorAll<HTMLElement>('.ot-sub').forEach((el) => {
-        if (el.dataset.path === file.path) this.fillSubtitle(el, file);
+      v.listEl.querySelectorAll<HTMLElement>(`.ot-sub[data-path="${CSS.escape(file.path)}"]`).forEach((el) => {
+        if (!el.closest('.ot-fold-out')) this.fillSubtitle(el, file);
       });
     }
   }
@@ -925,7 +961,19 @@ export default class OutlineTreePlugin extends Plugin {
   }
 
   onunload(): void {
+    this.cancelRefresh?.();
+    if (typeof this.requestSync?.cancel === 'function') this.requestSync.cancel();
+    if (typeof this.syncAfterSettings?.cancel === 'function') this.syncAfterSettings.cancel();
     activeDocument.querySelectorAll('.ot-note-crumbs').forEach((el) => el.remove());
+  }
+
+  clearFileCaches(path: string, isFolder: boolean): void {
+    const match = (key: string): boolean => key === path || (isFolder && key.startsWith(path + '/'));
+    for (const map of [this.previews, this.previewInFlight, this.headingSigs, this.tagSigs]) {
+      if (!map) continue;
+      if (!isFolder) map.delete(path);
+      else for (const key of map.keys()) if (match(key)) map.delete(key);
+    }
   }
 
   /* ---------- модель дерева ---------- */
@@ -939,7 +987,7 @@ export default class OutlineTreePlugin extends Plugin {
 
   // Дерево тегов: вложенные теги (#проект/книга) — ветки, под тегом — заметки с ним.
   // Если родитель заметки (свойство parent) тоже с этим тегом, заметка стоит под ним.
-  buildTagTree(): Tree {
+  buildTagTree(mainTree: Tree | null = null): Tree {
     const root: TreeNode = { id: 'tags:/', isTag: true, isGroup: true, tag: '', name: '', children: [], parent: null, files: [] };
     const nodes = new Map<string, TreeNode>([[root.id, root]]);
     const tagNode = (tag: string): TreeNode => {
@@ -966,7 +1014,7 @@ export default class OutlineTreePlugin extends Plugin {
         tagNode(tag).files!.push(f);
       }
     }
-    const main = this.buildTree(true);
+    const main = mainTree || this.buildTree(true);
     const tagList = Array.from(nodes.values());
     for (const tn of tagList) {
       if (!tn.files || !tn.files.length) continue;
@@ -1161,20 +1209,24 @@ export default class OutlineTreePlugin extends Plugin {
     const parentOf = new Map<TFile, TFile>();
     for (const f of files) {
       if (f.extension !== 'md') continue;
-      this.parentSig.set(f.path, this.rawParent(f));
-      const p = this.resolveParent(f);
+      const raw = this.rawParent(f);
+      this.parentSig.set(f.path, raw);
+      const p = this.resolveParent(f, raw);
       if (p && nodes.has(idOf(p))) parentOf.set(f, p);
     }
-    // разрываем циклы (A под B, B под A)
-    for (const f of Array.from(parentOf.keys())) {
-      const seen = new Set<TFile>([f]);
-      let cur = parentOf.get(f);
-      while (cur) {
-        if (cur === f) { parentOf.delete(f); break; }
-        if (seen.has(cur)) break;
-        seen.add(cur);
+    // У отношения parent не больше одного исходящего ребра — обходим каждый узел один раз.
+    // Некорректные циклы разрываются только в модели отображения; YAML здесь не переписывается.
+    const visited = new Set<TFile>();
+    for (const f of parentOf.keys()) {
+      if (visited.has(f)) continue;
+      const chain = new Set<TFile>();
+      let cur: TFile | undefined = f;
+      while (cur && !visited.has(cur)) {
+        if (chain.has(cur)) { parentOf.delete(cur); break; }
+        chain.add(cur);
         cur = parentOf.get(cur);
       }
+      for (const file of chain) visited.add(file);
     }
 
     for (const n of nodes.values()) {
@@ -1231,9 +1283,10 @@ export default class OutlineTreePlugin extends Plugin {
   }
 
   setExpanded(node: TreeNode, value: boolean): void {
+    if (this.isExpanded(node) === value) return;
     this.fold[node.id] = value;
     this.requestSave();
-    this.refresh();
+    for (const v of this.getViews()) v.updateFold(node.id);
   }
 
   toggle(node: TreeNode): void {
@@ -1241,8 +1294,9 @@ export default class OutlineTreePlugin extends Plugin {
   }
 
   collapseAll(): void {
-    for (const n of this.buildTree().nodes.values()) if (n.children.length) this.fold[n.id] = false;
-    for (const n of this.buildTagTree().nodes.values()) if (n.parent && n.children.length) this.fold[n.id] = false;
+    const main = this.buildTree(true);
+    for (const n of main.nodes.values()) if (n.children.length) this.fold[n.id] = false;
+    for (const n of this.buildTagTree(main).nodes.values()) if (n.parent && n.children.length) this.fold[n.id] = false;
     // календарь: свёрнуто всё, что раскрыто по умолчанию или вручную
     for (const id of Object.keys(this.fold)) if (id.startsWith('cal:')) delete this.fold[id];
     const calendarKinds: CalendarKind[] = ['ctime', 'mtime'];
@@ -1250,7 +1304,7 @@ export default class OutlineTreePlugin extends Plugin {
       for (const n of this.buildCalendarTree(kind).nodes.values()) if (n.recent) this.fold[n.id] = false;
     }
     this.requestSave();
-    this.refresh();
+    this.getViews().forEach((v) => v.render());
   }
 
   idMapper(af: TAbstractFile, oldPath: string, newPath: string | null): (id: string) => string | null {

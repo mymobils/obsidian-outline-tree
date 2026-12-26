@@ -39,6 +39,12 @@ export class OutlineTreeView extends ItemView {
   sortButton!: HTMLElement;
   autoRevealButton!: HTMLElement;
   dailyCfg?: DailyConfig;
+  treeCache: { key: string; revision: number; tree: Tree } | null = null;
+  renderedRevision = -1;
+  renderedKey = '';
+  scrollMemory = new Map<string, number>();
+  contextMotion?: Animation;
+  dropMarkedRow: HTMLElement | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: OutlineTreePlugin) {
     super(leaf);
@@ -51,9 +57,10 @@ export class OutlineTreeView extends ItemView {
   get groupMode() { return this.mode !== 'tree'; }
 
   setMode(mode: ViewMode): void {
+    if (mode === this.mode && mode !== 'calendar') return;
+    this.rememberScroll();
     if (mode === this.mode) {
       // повторное нажатие на календарь: созданные ⇄ изменённые
-      if (mode !== 'calendar') return;
       this.calKind = this.calKind === 'mtime' ? 'ctime' : 'mtime';
       this.zoomId = null;
     } else {
@@ -64,15 +71,20 @@ export class OutlineTreeView extends ItemView {
     this.selectedId = null;
     this.updateModeButton();
     this.render();
+    this.restoreScroll();
+    this.animateContext();
     this.app.workspace.requestSaveLayout();
   }
 
   setCalView(view: CalendarView): void {
     if (this.calView === view) return;
+    this.rememberScroll();
     this.calView = view;
     this.selectedId = null;
     this.updateModeButton();
     this.render();
+    this.restoreScroll();
+    this.animateContext();
     this.app.workspace.requestSaveLayout();
   }
 
@@ -80,11 +92,18 @@ export class OutlineTreeView extends ItemView {
     for (const b of this.createButtons || []) b.toggleClass('ot-hidden', this.groupMode);
     if (this.calSwitch) {
       this.calSwitch.toggleClass('ot-hidden', !this.calMode);
-      for (const [v, btn] of Object.entries(this.calViewButtons)) btn.toggleClass('is-active', v === (this.calView === 'grid' ? 'grid' : 'list'));
+      for (const [v, btn] of Object.entries(this.calViewButtons)) {
+        const active = v === (this.calView === 'grid' ? 'grid' : 'list');
+        btn.toggleClass('is-active', active);
+        btn.setAttr('aria-pressed', String(active));
+      }
     }
     const bs = this.modeButtons;
     if (!bs || !bs.tree) return;
-    for (const [m, btn] of Object.entries(bs)) btn.toggleClass('is-active', m === this.mode);
+    for (const [m, btn] of Object.entries(bs)) {
+      btn.toggleClass('is-active', m === this.mode);
+      btn.setAttr('aria-pressed', String(m === this.mode));
+    }
     const cal = bs.calendar;
     if (!cal) return;
     const kind = this.calKind === 'mtime' ? 'mtime' : 'ctime';
@@ -95,10 +114,48 @@ export class OutlineTreeView extends ItemView {
     cal.setAttr('aria-label', kind === 'mtime' ? t('modeCalModified') : t('modeCalCreated'));
   }
 
+  modelKey(): string {
+    return this.calMode ? 'calendar:' + this.calKind : this.mode;
+  }
+
   currentTree(): Tree {
-    if (this.tagMode) return this.plugin.buildTagTree();
-    if (this.calMode) return this.plugin.buildCalendarTree(this.calKind);
-    return this.plugin.buildTree();
+    const revision = this.plugin.modelRevision || 0;
+    const key = this.modelKey();
+    if (this.treeCache && this.treeCache.key === key && this.treeCache.revision === revision) return this.treeCache.tree;
+    const tree = this.tagMode
+      ? this.plugin.buildTagTree()
+      : this.calMode ? this.plugin.buildCalendarTree(this.calKind) : this.plugin.buildTree();
+    this.treeCache = { key, revision, tree };
+    return tree;
+  }
+
+  scrollKey(): string {
+    return this.modelKey() + ':' + (this.calMode ? this.calView : '') + ':' + (this.zoomId || '');
+  }
+
+  rememberScroll(): void {
+    if (!this.listEl) return;
+    const key = this.scrollKey();
+    this.scrollMemory.delete(key);
+    this.scrollMemory.set(key, this.listEl.scrollTop);
+    if (this.scrollMemory.size > 60) {
+      const first = this.scrollMemory.keys().next().value;
+      if (first !== undefined) this.scrollMemory.delete(first);
+    }
+  }
+
+  restoreScroll(): void {
+    if (this.listEl) this.listEl.scrollTop = this.scrollMemory.get(this.scrollKey()) ?? 0;
+  }
+
+  animateContext(): void {
+    const el = this.listEl;
+    if (!otMotionAllowed(el)) return;
+    if (this.contextMotion) this.contextMotion.cancel();
+    this.contextMotion = el.animate(
+      [{ opacity: 0.84, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 130, easing: 'cubic-bezier(.2,.8,.2,1)' },
+    );
   }
 
   getViewType(): string { return VIEW_TYPE; }
@@ -127,10 +184,18 @@ export class OutlineTreeView extends ItemView {
   }
 
   zoomTo(node: TreeNode | null): void {
-    this.zoomId = node && node.parent ? node.id : null;
+    const next = node && node.parent ? node.id : null;
+    if (next === this.zoomId) { this.listEl?.focus(); return; }
+    this.rememberScroll();
+    this.zoomId = next;
     this.selectedId = null;
-    if (node && node.parent) this.plugin.fold[node.id] = true;
+    if (node && node.parent && this.plugin.fold[node.id] !== true) {
+      this.plugin.fold[node.id] = true;
+      this.plugin.requestSave();
+    }
     this.render();
+    this.restoreScroll();
+    this.animateContext();
     this.app.workspace.requestSaveLayout();
     if (this.listEl) this.listEl.focus();
   }
@@ -225,9 +290,9 @@ export class OutlineTreeView extends ItemView {
     this.calViewButtons = {};
     const viewButtons: [CalendarView, string, string][] = [['list', 'list', t('calList')], ['grid', 'layout-grid', t('calGrid')]];
     for (const [view, icon, label] of viewButtons) {
-      const b = this.calSwitch.createDiv({ cls: 'clickable-icon ot-cal-switch-btn', attr: { 'aria-label': label } });
-      setIcon(b, icon);
-      b.addEventListener('click', () => this.setCalView(view));
+      const b = this.headerButton(this.calSwitch, icon, label, () => this.setCalView(view));
+      b.removeClass('nav-action-button');
+      b.addClass('ot-cal-switch-btn');
       this.calViewButtons[view] = b;
     }
     this.updateModeButton();
@@ -241,14 +306,25 @@ export class OutlineTreeView extends ItemView {
   }
 
   headerButton(parent: HTMLElement, icon: string, label: string, cb: (e: MouseEvent) => void): HTMLElement {
-    const b = parent.createDiv({ cls: 'clickable-icon nav-action-button', attr: { 'aria-label': label } });
+    const b = parent.createDiv({ cls: 'clickable-icon nav-action-button', attr: { 'aria-label': label, role: 'button', tabindex: '0' } });
     setIcon(b, icon);
     b.addEventListener('click', cb);
+    b.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      const view = b.ownerDocument.defaultView;
+      if (!view) return;
+      const rect = b.getBoundingClientRect();
+      b.dispatchEvent(new view.MouseEvent('click', { bubbles: true, clientX: rect.left, clientY: rect.bottom }));
+    });
     return b;
   }
 
   updateAutoRevealButton(): void {
-    if (this.autoRevealButton) this.autoRevealButton.toggleClass('is-active', !!this.plugin.settings.autoReveal);
+    if (!this.autoRevealButton) return;
+    const active = !!this.plugin.settings.autoReveal;
+    this.autoRevealButton.toggleClass('is-active', active);
+    this.autoRevealButton.setAttr('aria-pressed', String(active));
   }
 
   updateSortButton(): void {
@@ -281,9 +357,12 @@ export class OutlineTreeView extends ItemView {
     this.dailyCfg = this.plugin.dailyConfig();
     const tree = this.currentTree();
     this.tree = tree;
+    this.renderedRevision = this.plugin.modelRevision || 0;
+    this.renderedKey = this.modelKey();
     this.listEl.toggleClass('ot-tags-mode', this.tagMode);
     this.listEl.toggleClass('ot-cal-mode', this.calMode);
     const scroll = this.listEl.scrollTop;
+    this.clearDropMarks();
     this.listEl.empty();
     this.visible = [];
     const active = this.app.workspace.getActiveFile();
@@ -332,6 +411,7 @@ export class OutlineTreeView extends ItemView {
       .forEach((el) => el.removeClass('has-active', 'is-active-item', 'is-before-active'));
     const activeRows = Array.from(list.querySelectorAll<HTMLElement>('.ot-row.is-active'));
     for (const row of activeRows) {
+      if (row.closest('.ot-fold-out')) continue;
       const owner = row.parentElement;
       if (owner && owner.classList.contains('ot-item')) owner.addClass('is-active-item');
       let el: Element | null = row;
@@ -532,12 +612,10 @@ export class OutlineTreeView extends ItemView {
     const open = hasKids && this.plugin.isExpanded(node);
 
     const toggle = row.createDiv('ot-toggle');
-    if (hasKids) {
-      setIcon(toggle, 'chevron-right');
-      if (open) toggle.addClass('is-open');
-    }
+    this.paintDisclosure(toggle, hasKids, open);
 
     const icon = row.createDiv('ot-icon');
+    if (node.isFolder || isNote(node.af)) icon.setAttr('aria-label', t('zoomIn'));
     // иконка и цвет из плагинов иконок (Iconic, Iconize), если они назначены
     const custom = this.plugin.iconFor(node.af);
     if (custom && custom.color) {
@@ -613,11 +691,9 @@ export class OutlineTreeView extends ItemView {
     const hasKids = node.children.length > 0;
     const open = hasKids && this.plugin.isExpanded(node);
     const toggle = row.createDiv('ot-toggle');
-    if (hasKids) {
-      setIcon(toggle, 'chevron-right');
-      if (open) toggle.addClass('is-open');
-    }
+    this.paintDisclosure(toggle, hasKids, open);
     const icon = row.createDiv('ot-icon ot-tag-icon');
+    icon.setAttr('aria-label', t('zoomIn'));
     // иконка и цвет тега из Iconic, если назначены
     const custom = node.isTag ? this.plugin.tagIconFor(node.tag || '') : null;
     if (custom && custom.color) {
@@ -644,8 +720,11 @@ export class OutlineTreeView extends ItemView {
 
   renderGroupChildren(node: TreeNode, el: HTMLElement): void {
     // в месяце заметки без числа собираются под плашку «—» после дней
-    const noDay = node.level === 'month' ? node.children.filter((c) => !c.isCal) : [];
-    for (const c of node.children) if (!noDay.includes(c)) this.renderNode(c, el);
+    const noDay: TreeNode[] = [];
+    for (const c of node.children) {
+      if (node.level === 'month' && !c.isCal) noDay.push(c);
+      else this.renderNode(c, el);
+    }
     if (noDay.length) this.renderDay({ id: node.id + '-', children: noDay, noDay: true, parent: node }, el);
   }
 
@@ -750,7 +829,8 @@ export class OutlineTreeView extends ItemView {
   }
 
   rowEl(id: string): HTMLElement | null {
-    return this.listEl ? this.listEl.querySelector<HTMLElement>(`.ot-row[data-id="${CSS.escape(id)}"]`) : null;
+    const row = this.listEl ? this.listEl.querySelector<HTMLElement>(`.ot-row[data-id="${CSS.escape(id)}"]`) : null;
+    return row && !row.closest('.ot-fold-out') ? row : null;
   }
 
   select(id: string | null, scroll: boolean | 'center' = false): void {
@@ -783,7 +863,7 @@ export class OutlineTreeView extends ItemView {
       const box = this.listEl.getBoundingClientRect();
       const shown = Array.from(this.listEl.querySelectorAll<HTMLElement>(`.ot-row[data-fid="${CSS.escape(fid)}"]`)).find((r) => {
         const b = r.getBoundingClientRect();
-        return b.height > 0 && b.top >= box.top && b.bottom <= box.bottom;
+        return !r.closest('.ot-fold-out') && b.height > 0 && b.top >= box.top && b.bottom <= box.bottom;
       });
       if (shown) { this.select(shown.dataset.id || null); return; }
     }
@@ -847,8 +927,10 @@ export class OutlineTreeView extends ItemView {
     const list = this.listEl;
     const asElement = (target: EventTarget | null): Element | null =>
       target && typeof target === 'object' && 'closest' in target ? target as Element : null;
-    const rowOf = (e: MouseEvent | DragEvent): HTMLElement | null =>
-      asElement(e.target)?.closest<HTMLElement>('.ot-row') || null;
+    const rowOf = (e: MouseEvent | DragEvent): HTMLElement | null => {
+      const row = asElement(e.target)?.closest<HTMLElement>('.ot-row') || null;
+      return row && !row.closest('.ot-fold-out') ? row : null;
+    };
     const nodeOf = (row: HTMLElement | null): TreeNode | null =>
       (row && this.tree ? this.tree.nodes.get(row.dataset.id || '') || null : null);
 
@@ -874,7 +956,7 @@ export class OutlineTreeView extends ItemView {
         void this.plugin.createNote(node);
         return;
       }
-      if (t.closest('.ot-toggle')) {
+      if (t.closest('.ot-toggle.ot-has-toggle')) {
         this.plugin.toggle(node);
         return;
       }
@@ -937,30 +1019,29 @@ export class OutlineTreeView extends ItemView {
       if (!this.dragId || !this.tree) return;
       const src = this.tree.nodes.get(this.dragId);
       if (!src) return;
-      this.clearDropMarks();
-      this.dropTarget = null;
       const row = rowOf(e);
       if (!row) {
         const base = this.base || this.tree.root;
         if (this.plugin.canMoveInto(src, base)) {
           e.preventDefault();
           if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-          list.addClass('drop-root');
-          this.dropTarget = { id: base.id, pos: 'inside' };
-        }
+          this.paintDropTarget(null, base.id, 'inside');
+        } else this.clearDropMarks();
         return;
       }
       const target = nodeOf(row);
       const pos = this.dropPosition(e, row, src, target);
-      if (!pos || !target) return;
+      if (!pos || !target) { this.clearDropMarks(); return; }
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-      row.addClass(pos === 'inside' ? 'drop-inside' : pos === 'before' ? 'drop-before' : 'drop-after');
-      this.dropTarget = { id: target.id, pos };
+      this.paintDropTarget(row, target.id, pos);
     });
 
     this.registerDomEvent(list, 'dragleave', (e) => {
-      if (!e.relatedTarget || !list.contains(e.relatedTarget as Node)) this.clearDropMarks();
+      if (!e.relatedTarget || !list.contains(e.relatedTarget as Node)) {
+        this.clearDropMarks();
+        this.dropTarget = null;
+      }
     });
 
     this.registerDomEvent(list, 'drop', async (e) => {
@@ -1068,11 +1149,20 @@ export class OutlineTreeView extends ItemView {
     return canSibling ? 'after' : canInside ? 'inside' : null;
   }
 
+  paintDropTarget(row: HTMLElement | null, id: string, pos: DropPos): void {
+    if (this.dropTarget?.id === id && this.dropTarget?.pos === pos && this.dropMarkedRow === row) return;
+    this.clearDropMarks();
+    this.dropTarget = { id, pos };
+    this.dropMarkedRow = row;
+    if (row) row.addClass(pos === 'inside' ? 'drop-inside' : pos === 'before' ? 'drop-before' : 'drop-after');
+    else this.listEl?.addClass('drop-root');
+  }
+
   clearDropMarks(): void {
-    if (!this.listEl) return;
-    this.listEl.removeClass('drop-root');
-    this.listEl.querySelectorAll('.drop-before, .drop-after, .drop-inside')
-      .forEach((r) => r.removeClass('drop-before', 'drop-after', 'drop-inside'));
+    this.listEl?.removeClass('drop-root');
+    this.dropMarkedRow?.removeClass('drop-before', 'drop-after', 'drop-inside');
+    this.dropMarkedRow = null;
+    this.dropTarget = null;
   }
 
   endDrag(): void {
@@ -1081,4 +1171,217 @@ export class OutlineTreeView extends ItemView {
     this.clearDropMarks();
     if (this.listEl) this.listEl.querySelectorAll('.is-dragging').forEach((r) => r.removeClass('is-dragging'));
   }
+
+  /* ---------- точечные обновления дерева ---------- */
+
+  paintDisclosure(toggle: HTMLElement | null, hasKids: boolean, open: boolean): void {
+    if (!toggle) return;
+    if (hasKids) {
+      if (!toggle.classList.contains('ot-has-toggle')) setIcon(toggle, 'chevron-right');
+      toggle.addClass('ot-has-toggle');
+      toggle.toggleClass('is-open', !!open);
+      toggle.setAttr('aria-label', t(open ? 'otCollapseBranch' : 'otExpandBranch'));
+      toggle.setAttr('aria-expanded', String(!!open));
+    } else {
+      toggle.empty();
+      toggle.removeClass('ot-has-toggle', 'is-open');
+      toggle.removeAttribute('aria-label');
+      toggle.removeAttribute('aria-expanded');
+    }
+  }
+
+  displayIsCurrent(): boolean {
+    return !!this.tree
+      && this.renderedRevision === (this.plugin.modelRevision || 0)
+      && this.renderedKey === this.modelKey();
+  }
+
+  branchParts(node: TreeNode): { row: HTMLElement; item: HTMLElement; headings: boolean; open: boolean; kids: HTMLElement | null } | null {
+    const row = this.rowEl(node.id);
+    const item = row?.parentElement;
+    if (!row || !item || !item.classList.contains('ot-item')) return null;
+    const headings = !this.groupMode && this.plugin.showHeadingsFor(node, this.activeId);
+    const hasKids = node.children.length > 0 || headings;
+    const open = hasKids && this.plugin.isExpanded(node);
+    const toggle = row.querySelector<HTMLElement>(':scope > .ot-toggle');
+    const icon = row.querySelector<HTMLElement>(':scope > .ot-icon');
+    this.paintDisclosure(toggle, hasKids, open);
+    if (icon) {
+      const hiding = !!(hasKids && !open && (icon.classList.contains('ot-bullet') || icon.classList.contains('ot-custom-icon')));
+      icon.toggleClass('has-hidden', hiding);
+      if (node.isFolder && icon.classList.contains('ot-folder-bullet')) {
+        icon.toggleClass('is-empty', !hasKids);
+      } else if (node.isFolder && !icon.classList.contains('ot-custom-icon')) {
+        setIcon(icon, open ? 'folder-open' : 'folder');
+      }
+    }
+    return { row, item, headings, open, kids: item.querySelector<HTMLElement>(':scope > .ot-children') };
+  }
+
+  updateFold(id: string): void {
+    if (!this.listEl) return;
+    if (!this.displayIsCurrent()) { this.render(); return; }
+    const tree = this.tree;
+    if (!tree) return;
+    const node = tree.nodes.get(id);
+    if (!node || !this.rowEl(id)) return;
+    const parts = this.branchParts(node);
+    if (!parts) return;
+    const { item, headings, open } = parts;
+    let kids = parts.kids;
+    const index = this.visible.indexOf(node);
+    if (index < 0) { this.render(); return; }
+    if (kids?.classList.contains('ot-fold-out')) {
+      if (!open) return;
+      (kids as FoldableEl)._otMotion?.cancel();
+      kids.remove();
+      kids = null;
+    }
+    if (open) {
+      if (kids) return;
+      const box = item.createDiv('ot-children');
+      item.addClass('has-children');
+      const previous = this.visible;
+      this.visible = [];
+      try {
+        if (headings && node.af instanceof TFile) this.renderHeadings(node.af, box);
+        if (node.isGroup) this.renderGroupChildren(node, box);
+        else for (const c of node.children) this.renderNode(c, box);
+      } catch (err) {
+        this.visible = previous;
+        console.error('[outline-tree] branch render', err);
+        this.render();
+        return;
+      }
+      const inserted = this.visible;
+      this.visible = previous.slice(0, index + 1).concat(inserted, previous.slice(index + 1));
+      item.toggleClass('has-child-items', !!box.querySelector(':scope > .ot-item'));
+      if (inserted.length <= 22) otFoldMotion(box, true);
+    } else if (kids) {
+      // Скрытые потомки сразу исключаются из клавиатурной навигации, даже пока идёт анимация.
+      const box = kids;
+      let end = index + 1;
+      while (end < this.visible.length) {
+        let parent = this.visible[end]!.parent;
+        while (parent && parent !== node) parent = parent.parent;
+        if (parent !== node) break;
+        end++;
+      }
+      const selectedHidden = this.visible.slice(index + 1, end).some((n) => n.id === this.selectedId);
+      this.visible.splice(index + 1, end - index - 1);
+      item.removeClass('has-children', 'has-child-items');
+      if (selectedHidden) this.select(id);
+      if (end - index - 1 <= 22) {
+        box.addClass('ot-fold-out');
+        box.setAttr('aria-hidden', 'true');
+        box.inert = true;
+        otFoldMotion(box, false, () => { if (box.classList.contains('ot-fold-out')) box.remove(); });
+      } else {
+        (box as FoldableEl)._otMotion?.cancel();
+        box.remove();
+      }
+    }
+    this.markActivePath();
+  }
+
+  updateHeadingFor(id: string): void {
+    if (!this.listEl || this.groupMode || !id) return;
+    if (!this.displayIsCurrent()) { this.render(); return; }
+    const tree = this.tree;
+    if (!tree) return;
+    const node = tree.nodes.get(id);
+    if (!node) return;
+    if (this.base === node) { this.render(); return; }
+    const parts = this.branchParts(node);
+    if (!parts) return;
+    const { item, headings, open } = parts;
+    let kids = parts.kids;
+    if (kids?.classList.contains('ot-fold-out')) return;
+    if (!open) {
+      if (kids && node.children.length === 0) {
+        (kids as FoldableEl)._otMotion?.cancel();
+        kids.remove();
+        item.removeClass('has-children', 'has-child-items');
+      }
+      return;
+    }
+    if (!kids) {
+      kids = item.createDiv('ot-children');
+      item.addClass('has-children');
+    }
+    const box = kids;
+    box.querySelector(':scope > .ot-headings')?.remove();
+    if (headings && node.af instanceof TFile) {
+      this.renderHeadings(node.af, box);
+      const headingsEl = box.querySelector(':scope > .ot-headings');
+      if (headingsEl && box.firstChild !== headingsEl) box.insertBefore(headingsEl, box.firstChild);
+    }
+    if (!box.children.length) {
+      box.remove();
+      item.removeClass('has-children', 'has-child-items');
+    }
+  }
+
+  activeFileChanged(_file: TFile | null): void {
+    if (!this.listEl) return;
+    if (!this.displayIsCurrent()) { this.render(); return; }
+    const tree = this.tree;
+    if (!tree) return;
+    const previous = this.activeId;
+    this.highlightActive();
+    if (!this.groupMode && this.plugin.settings.headings === 'active' && previous !== this.activeId) {
+      if (this.base && this.base !== tree.root && (this.base.id === previous || this.base.id === this.activeId)) {
+        this.render();
+        return;
+      }
+      if (previous) this.updateHeadingFor(previous);
+      if (this.activeId) this.updateHeadingFor(this.activeId);
+    }
+  }
+}
+
+type FoldableEl = HTMLElement & { _otMotion?: Animation | null };
+
+function otMotionAllowed(el: Element | null): el is HTMLElement {
+  if (!el || typeof (el as HTMLElement).animate !== 'function') return false;
+  const win = el.ownerDocument?.defaultView;
+  return !win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+}
+
+function otFoldMotion(box: HTMLElement, opening: boolean, onEnd?: () => void): void {
+  const el = box as FoldableEl;
+  const height = box.getBoundingClientRect().height;
+  if (el._otMotion) { el._otMotion.cancel(); el._otMotion = null; }
+  // Не анимируем большие ветки, скрытые панели и при включённом уменьшении движения.
+  if (!otMotionAllowed(box) || height < 1 || height > 480) {
+    box.removeClass('ot-fold-animating');
+    onEnd?.();
+    return;
+  }
+  box.addClass('ot-fold-animating');
+  let animation: Animation;
+  try {
+    animation = box.animate(
+      opening
+        ? [{ height: '0px', opacity: 0.65 }, { height: height + 'px', opacity: 1 }]
+        : [{ height: height + 'px', opacity: 1 }, { height: '0px', opacity: 0.55 }],
+      { duration: opening ? 150 : 115, easing: 'cubic-bezier(.22,.75,.22,1)' },
+    );
+  } catch {
+    box.removeClass('ot-fold-animating');
+    onEnd?.();
+    return;
+  }
+  el._otMotion = animation;
+  animation.onfinish = () => {
+    if (el._otMotion !== animation) return;
+    el._otMotion = null;
+    box.removeClass('ot-fold-animating');
+    onEnd?.();
+  };
+  animation.oncancel = () => {
+    if (el._otMotion !== animation) return;
+    el._otMotion = null;
+    box.removeClass('ot-fold-animating');
+  };
 }

@@ -117,7 +117,14 @@ export interface IconSpec {
 
 export interface PreviewEntry {
   mtime: number;
+  max: number;
   text: string;
+}
+
+export interface PreviewInFlight {
+  mtime: number;
+  max: number;
+  promise: Promise<string>;
 }
 
 export interface CalendarBranch {

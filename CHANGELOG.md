@@ -2,6 +2,16 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.13.0 — 2026-12-26
+
+- **Much smoother tree.** Expanding and collapsing branches, zooming into a folder, switching Notes / Tags / Calendar views and opening notes no longer rebuild the whole panel or rescan the vault every time — only the affected rows are updated. Large vaults feel noticeably lighter.
+- **Branch animations and scroll memory.** Branches open and close with a short animation (skipped for huge branches or when reduced motion is on), the list gently fades in when switching views, and the scroll position is remembered for each view and zoomed branch when you go back.
+- **Keyboard and screen-reader accessibility.** Panel header buttons and the calendar view switch are focusable and work with Enter/Space, view buttons expose their pressed state, and branch toggles have “Expand branch” / “Collapse branch” labels.
+- **Preview fixes.** Note previews are fetched once even when several rows ask for them, refresh correctly when the preview length changes, and disappear when a note is renamed or deleted. Nothing flashes back into a branch that is being collapsed.
+- **Reliability.** Sub-note links written to `parent` no longer overwrite changes made while the write was pending, cyclic `parent` links are broken only in the displayed tree without touching the notes, and background timers are cleaned up when the plugin is unloaded.
+
+*По-русски:* дерево стало заметно быстрее: раскрытие и сворачивание веток, погружение в папку, переключение видов «Заметки» / «Теги» / «Календарь» и открытие заметок больше не пересобирают всю панель и не пересканируют хранилище — обновляются только нужные строки. Ветки раскрываются и сворачиваются с короткой анимацией (для больших веток и при уменьшенной анимации она пропускается), при смене вида список плавно появляется, а позиция прокрутки запоминается для каждого вида и ветки. Кнопки шапки и переключатель календаря доступны с клавиатуры (Enter/Пробел), у переключателей видов есть состояние нажатия, у кнопок веток — подписи «Раскрыть ветку» / «Свернуть ветку». Превью заметок загружаются один раз даже при нескольких запросах, обновляются при смене длины превью и пропадают у переименованных и удалённых заметок. Ссылки в `parent` больше не перезаписывают изменения, сделанные во время сохранения, циклические связи разрываются только в отображении без правки заметок, а фоновые таймеры очищаются при выгрузке плагина.
+
 ## 1.12.2 — 2026-12-23
 
 - **Settings search and cleaner code.** Internal cleanup to pass the Obsidian review scanner: removed deprecated APIs and `:has` CSS selectors, fixed promise handling and unsafe types, and added declarative settings for Obsidian 1.13+ so plugin settings appear in Obsidian’s settings search (older versions keep the same settings screen). Raised `minAppVersion` to 1.8.7 to match the Obsidian APIs the plugin already uses.

@@ -1,6 +1,6 @@
 {
   "name": "obsidian-outline-tree",
-  "version": "1.12.2",
+  "version": "1.13.0",
   "private": true,
   "description": "Obsidian plugin: folders and notes as a collapsible outline, calendar and file manager",
   "main": "main.js",

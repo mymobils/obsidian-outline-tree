@@ -1604,3 +1604,28 @@ textarea.ot-hidden-files {
 .ot-day-notes > .ot-item:first-child > .ot-row.is-active > .ot-day-pill::after {
   border-top-color: var(--ot-path);
 }
+
+/* Refined interaction, same layout and controls. */
+.ot-view .ot-row { transition: background-color 100ms ease-out, color 100ms ease-out; }
+.ot-view .ot-toggle.ot-has-toggle { opacity:.32; cursor:pointer; }
+.ot-view .ot-toggle.ot-has-toggle.is-open { opacity:.22; }
+.ot-view .ot-row:hover .ot-toggle.ot-has-toggle,
+.ot-view .ot-row.is-selected .ot-toggle.ot-has-toggle { opacity:.8; }
+.ot-view .ot-toggle.ot-has-toggle:hover { opacity:1; }
+.ot-view .ot-toggle svg { transition:transform 150ms cubic-bezier(.22,.75,.22,1); }
+.ot-view .ot-fold-animating { overflow:hidden; overflow-anchor:none; }
+.ot-view .ot-fold-out { pointer-events:none; user-select:none; }
+.ot-view .nav-action-button,
+.ot-view .ot-cal-switch-btn { transition:background-color 100ms ease-out, color 100ms ease-out; }
+.ot-view .nav-action-button:focus-visible,
+.ot-view .ot-cal-switch-btn:focus-visible { outline:2px solid var(--interactive-accent); outline-offset:-2px; }
+@media (pointer:coarse) {
+  .ot-view .ot-toggle.ot-has-toggle { opacity:.7; }
+  .ot-view .ot-row .ot-add.clickable-icon { opacity:.65; }
+  .ot-view .ot-row[data-actions="1"] .ot-title-line { padding-right:20px; }
+  .ot-view .ot-row[data-actions="2"] .ot-title-line { padding-right:20px; }
+  .ot-view .ot-row.is-pinned .ot-title-line { padding-right:40px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ot-view .ot-row,.ot-view .ot-toggle,.ot-view .ot-toggle svg,.ot-view .nav-action-button,.ot-view .ot-cal-switch-btn { transition:none; }
+}

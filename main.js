@@ -80,6 +80,8 @@ var STRINGS = {
     revealActive: "Show current note",
     autoReveal: "Automatically show the current note",
     collapseAll: "Collapse all",
+    otExpandBranch: "Expand branch",
+    otCollapseBranch: "Collapse branch",
     emptyVault: "Nothing here yet. Click \u201CNew note\u201D.",
     emptyBranch: "Empty. Click \u201C+\u201D to add a note.",
     wholeVault: "Whole vault",
@@ -278,6 +280,8 @@ var STRINGS = {
     revealActive: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0442\u0435\u043A\u0443\u0449\u0443\u044E \u0437\u0430\u043C\u0435\u0442\u043A\u0443",
     autoReveal: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0442\u044C \u0442\u0435\u043A\u0443\u0449\u0443\u044E \u0437\u0430\u043C\u0435\u0442\u043A\u0443",
     collapseAll: "\u0421\u0432\u0435\u0440\u043D\u0443\u0442\u044C \u0432\u0441\u0451",
+    otExpandBranch: "\u0420\u0430\u0441\u043A\u0440\u044B\u0442\u044C \u0432\u0435\u0442\u043A\u0443",
+    otCollapseBranch: "\u0421\u0432\u0435\u0440\u043D\u0443\u0442\u044C \u0432\u0435\u0442\u043A\u0443",
     emptyVault: "\u0417\u0434\u0435\u0441\u044C \u043F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u043E. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041D\u043E\u0432\u0430\u044F \u0437\u0430\u043C\u0435\u0442\u043A\u0430\xBB.",
     emptyBranch: "\u041F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u043E. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB+\xBB, \u0447\u0442\u043E\u0431\u044B \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C.",
     wholeVault: "\u0412\u0441\u0451 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435",
@@ -1153,6 +1157,11 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     this.modeButtons = {};
     this.calViewButtons = {};
     this.createButtons = [];
+    this.treeCache = null;
+    this.renderedRevision = -1;
+    this.renderedKey = "";
+    this.scrollMemory = /* @__PURE__ */ new Map();
+    this.dropMarkedRow = null;
     this.plugin = plugin;
   }
   get tagMode() {
@@ -1166,8 +1175,9 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     return this.mode !== "tree";
   }
   setMode(mode) {
+    if (mode === this.mode && mode !== "calendar") return;
+    this.rememberScroll();
     if (mode === this.mode) {
-      if (mode !== "calendar") return;
       this.calKind = this.calKind === "mtime" ? "ctime" : "mtime";
       this.zoomId = null;
     } else {
@@ -1178,25 +1188,37 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     this.selectedId = null;
     this.updateModeButton();
     this.render();
+    this.restoreScroll();
+    this.animateContext();
     this.app.workspace.requestSaveLayout();
   }
   setCalView(view) {
     if (this.calView === view) return;
+    this.rememberScroll();
     this.calView = view;
     this.selectedId = null;
     this.updateModeButton();
     this.render();
+    this.restoreScroll();
+    this.animateContext();
     this.app.workspace.requestSaveLayout();
   }
   updateModeButton() {
     for (const b of this.createButtons || []) b.toggleClass("ot-hidden", this.groupMode);
     if (this.calSwitch) {
       this.calSwitch.toggleClass("ot-hidden", !this.calMode);
-      for (const [v, btn] of Object.entries(this.calViewButtons)) btn.toggleClass("is-active", v === (this.calView === "grid" ? "grid" : "list"));
+      for (const [v, btn] of Object.entries(this.calViewButtons)) {
+        const active = v === (this.calView === "grid" ? "grid" : "list");
+        btn.toggleClass("is-active", active);
+        btn.setAttr("aria-pressed", String(active));
+      }
     }
     const bs = this.modeButtons;
     if (!bs || !bs.tree) return;
-    for (const [m, btn] of Object.entries(bs)) btn.toggleClass("is-active", m === this.mode);
+    for (const [m, btn] of Object.entries(bs)) {
+      btn.toggleClass("is-active", m === this.mode);
+      btn.setAttr("aria-pressed", String(m === this.mode));
+    }
     const cal = bs.calendar;
     if (!cal) return;
     const kind = this.calKind === "mtime" ? "mtime" : "ctime";
@@ -1207,10 +1229,42 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     }
     cal.setAttr("aria-label", kind === "mtime" ? t("modeCalModified") : t("modeCalCreated"));
   }
+  modelKey() {
+    return this.calMode ? "calendar:" + this.calKind : this.mode;
+  }
   currentTree() {
-    if (this.tagMode) return this.plugin.buildTagTree();
-    if (this.calMode) return this.plugin.buildCalendarTree(this.calKind);
-    return this.plugin.buildTree();
+    const revision = this.plugin.modelRevision || 0;
+    const key = this.modelKey();
+    if (this.treeCache && this.treeCache.key === key && this.treeCache.revision === revision) return this.treeCache.tree;
+    const tree = this.tagMode ? this.plugin.buildTagTree() : this.calMode ? this.plugin.buildCalendarTree(this.calKind) : this.plugin.buildTree();
+    this.treeCache = { key, revision, tree };
+    return tree;
+  }
+  scrollKey() {
+    return this.modelKey() + ":" + (this.calMode ? this.calView : "") + ":" + (this.zoomId || "");
+  }
+  rememberScroll() {
+    if (!this.listEl) return;
+    const key = this.scrollKey();
+    this.scrollMemory.delete(key);
+    this.scrollMemory.set(key, this.listEl.scrollTop);
+    if (this.scrollMemory.size > 60) {
+      const first = this.scrollMemory.keys().next().value;
+      if (first !== void 0) this.scrollMemory.delete(first);
+    }
+  }
+  restoreScroll() {
+    var _a;
+    if (this.listEl) this.listEl.scrollTop = (_a = this.scrollMemory.get(this.scrollKey())) != null ? _a : 0;
+  }
+  animateContext() {
+    const el = this.listEl;
+    if (!otMotionAllowed(el)) return;
+    if (this.contextMotion) this.contextMotion.cancel();
+    this.contextMotion = el.animate(
+      [{ opacity: 0.84, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }],
+      { duration: 130, easing: "cubic-bezier(.2,.8,.2,1)" }
+    );
   }
   getViewType() {
     return VIEW_TYPE;
@@ -1241,10 +1295,22 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     this.render();
   }
   zoomTo(node) {
-    this.zoomId = node && node.parent ? node.id : null;
+    var _a;
+    const next = node && node.parent ? node.id : null;
+    if (next === this.zoomId) {
+      (_a = this.listEl) == null ? void 0 : _a.focus();
+      return;
+    }
+    this.rememberScroll();
+    this.zoomId = next;
     this.selectedId = null;
-    if (node && node.parent) this.plugin.fold[node.id] = true;
+    if (node && node.parent && this.plugin.fold[node.id] !== true) {
+      this.plugin.fold[node.id] = true;
+      this.plugin.requestSave();
+    }
     this.render();
+    this.restoreScroll();
+    this.animateContext();
     this.app.workspace.requestSaveLayout();
     if (this.listEl) this.listEl.focus();
   }
@@ -1328,9 +1394,9 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     this.calViewButtons = {};
     const viewButtons = [["list", "list", t("calList")], ["grid", "layout-grid", t("calGrid")]];
     for (const [view, icon, label] of viewButtons) {
-      const b = this.calSwitch.createDiv({ cls: "clickable-icon ot-cal-switch-btn", attr: { "aria-label": label } });
-      (0, import_obsidian6.setIcon)(b, icon);
-      b.addEventListener("click", () => this.setCalView(view));
+      const b = this.headerButton(this.calSwitch, icon, label, () => this.setCalView(view));
+      b.removeClass("nav-action-button");
+      b.addClass("ot-cal-switch-btn");
       this.calViewButtons[view] = b;
     }
     this.updateModeButton();
@@ -1341,13 +1407,24 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     this.render();
   }
   headerButton(parent, icon, label, cb) {
-    const b = parent.createDiv({ cls: "clickable-icon nav-action-button", attr: { "aria-label": label } });
+    const b = parent.createDiv({ cls: "clickable-icon nav-action-button", attr: { "aria-label": label, role: "button", tabindex: "0" } });
     (0, import_obsidian6.setIcon)(b, icon);
     b.addEventListener("click", cb);
+    b.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      const view = b.ownerDocument.defaultView;
+      if (!view) return;
+      const rect = b.getBoundingClientRect();
+      b.dispatchEvent(new view.MouseEvent("click", { bubbles: true, clientX: rect.left, clientY: rect.bottom }));
+    });
     return b;
   }
   updateAutoRevealButton() {
-    if (this.autoRevealButton) this.autoRevealButton.toggleClass("is-active", !!this.plugin.settings.autoReveal);
+    if (!this.autoRevealButton) return;
+    const active = !!this.plugin.settings.autoReveal;
+    this.autoRevealButton.toggleClass("is-active", active);
+    this.autoRevealButton.setAttr("aria-pressed", String(active));
   }
   updateSortButton() {
     const b = this.sortButton;
@@ -1375,9 +1452,12 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     this.dailyCfg = this.plugin.dailyConfig();
     const tree = this.currentTree();
     this.tree = tree;
+    this.renderedRevision = this.plugin.modelRevision || 0;
+    this.renderedKey = this.modelKey();
     this.listEl.toggleClass("ot-tags-mode", this.tagMode);
     this.listEl.toggleClass("ot-cal-mode", this.calMode);
     const scroll = this.listEl.scrollTop;
+    this.clearDropMarks();
     this.listEl.empty();
     this.visible = [];
     const active = this.app.workspace.getActiveFile();
@@ -1425,6 +1505,7 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     list.querySelectorAll(".has-active, .is-active-item, .is-before-active").forEach((el) => el.removeClass("has-active", "is-active-item", "is-before-active"));
     const activeRows = Array.from(list.querySelectorAll(".ot-row.is-active"));
     for (const row of activeRows) {
+      if (row.closest(".ot-fold-out")) continue;
       const owner = row.parentElement;
       if (owner && owner.classList.contains("ot-item")) owner.addClass("is-active-item");
       let el = row;
@@ -1608,11 +1689,9 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     const hasKids = node.children.length > 0 || showHeadings;
     const open = hasKids && this.plugin.isExpanded(node);
     const toggle = row.createDiv("ot-toggle");
-    if (hasKids) {
-      (0, import_obsidian6.setIcon)(toggle, "chevron-right");
-      if (open) toggle.addClass("is-open");
-    }
+    this.paintDisclosure(toggle, hasKids, open);
     const icon = row.createDiv("ot-icon");
+    if (node.isFolder || isNote(node.af)) icon.setAttr("aria-label", t("zoomIn"));
     const custom = this.plugin.iconFor(node.af);
     if (custom && custom.color) {
       icon.addClass("ot-colored");
@@ -1679,11 +1758,9 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     const hasKids = node.children.length > 0;
     const open = hasKids && this.plugin.isExpanded(node);
     const toggle = row.createDiv("ot-toggle");
-    if (hasKids) {
-      (0, import_obsidian6.setIcon)(toggle, "chevron-right");
-      if (open) toggle.addClass("is-open");
-    }
+    this.paintDisclosure(toggle, hasKids, open);
     const icon = row.createDiv("ot-icon ot-tag-icon");
+    icon.setAttr("aria-label", t("zoomIn"));
     const custom = node.isTag ? this.plugin.tagIconFor(node.tag || "") : null;
     if (custom && custom.color) {
       row.addClass("ot-tag-colored");
@@ -1706,8 +1783,11 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     }
   }
   renderGroupChildren(node, el) {
-    const noDay = node.level === "month" ? node.children.filter((c) => !c.isCal) : [];
-    for (const c of node.children) if (!noDay.includes(c)) this.renderNode(c, el);
+    const noDay = [];
+    for (const c of node.children) {
+      if (node.level === "month" && !c.isCal) noDay.push(c);
+      else this.renderNode(c, el);
+    }
     if (noDay.length) this.renderDay({ id: node.id + "-", children: noDay, noDay: true, parent: node }, el);
   }
   // день в календаре — ветка месяца: слева плашка «13 вс», справа заметки дня;
@@ -1811,7 +1891,8 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     if (!kids.length) list.createDiv({ cls: "ot-empty", text: t("noNotes") });
   }
   rowEl(id) {
-    return this.listEl ? this.listEl.querySelector(`.ot-row[data-id="${CSS.escape(id)}"]`) : null;
+    const row = this.listEl ? this.listEl.querySelector(`.ot-row[data-id="${CSS.escape(id)}"]`) : null;
+    return row && !row.closest(".ot-fold-out") ? row : null;
   }
   select(id, scroll = false) {
     this.selectedId = id;
@@ -1841,7 +1922,7 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
       const box = this.listEl.getBoundingClientRect();
       const shown = Array.from(this.listEl.querySelectorAll(`.ot-row[data-fid="${CSS.escape(fid)}"]`)).find((r) => {
         const b = r.getBoundingClientRect();
-        return b.height > 0 && b.top >= box.top && b.bottom <= box.bottom;
+        return !r.closest(".ot-fold-out") && b.height > 0 && b.top >= box.top && b.bottom <= box.bottom;
       });
       if (shown) {
         this.select(shown.dataset.id || null);
@@ -1920,7 +2001,8 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     const asElement = (target) => target && typeof target === "object" && "closest" in target ? target : null;
     const rowOf = (e) => {
       var _a;
-      return ((_a = asElement(e.target)) == null ? void 0 : _a.closest(".ot-row")) || null;
+      const row = ((_a = asElement(e.target)) == null ? void 0 : _a.closest(".ot-row")) || null;
+      return row && !row.closest(".ot-fold-out") ? row : null;
     };
     const nodeOf = (row) => row && this.tree ? this.tree.nodes.get(row.dataset.id || "") || null : null;
     this.registerDomEvent(list, "click", (e) => {
@@ -1946,7 +2028,7 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
         void this.plugin.createNote(node);
         return;
       }
-      if (t2.closest(".ot-toggle")) {
+      if (t2.closest(".ot-toggle.ot-has-toggle")) {
         this.plugin.toggle(node);
         return;
       }
@@ -2008,29 +2090,31 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
       if (!this.dragId || !this.tree) return;
       const src = this.tree.nodes.get(this.dragId);
       if (!src) return;
-      this.clearDropMarks();
-      this.dropTarget = null;
       const row = rowOf(e);
       if (!row) {
         const base = this.base || this.tree.root;
         if (this.plugin.canMoveInto(src, base)) {
           e.preventDefault();
           if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-          list.addClass("drop-root");
-          this.dropTarget = { id: base.id, pos: "inside" };
-        }
+          this.paintDropTarget(null, base.id, "inside");
+        } else this.clearDropMarks();
         return;
       }
       const target = nodeOf(row);
       const pos = this.dropPosition(e, row, src, target);
-      if (!pos || !target) return;
+      if (!pos || !target) {
+        this.clearDropMarks();
+        return;
+      }
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      row.addClass(pos === "inside" ? "drop-inside" : pos === "before" ? "drop-before" : "drop-after");
-      this.dropTarget = { id: target.id, pos };
+      this.paintDropTarget(row, target.id, pos);
     });
     this.registerDomEvent(list, "dragleave", (e) => {
-      if (!e.relatedTarget || !list.contains(e.relatedTarget)) this.clearDropMarks();
+      if (!e.relatedTarget || !list.contains(e.relatedTarget)) {
+        this.clearDropMarks();
+        this.dropTarget = null;
+      }
     });
     this.registerDomEvent(list, "drop", async (e) => {
       if (!this.dragId) return;
@@ -2140,10 +2224,21 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     if (canInside && target.children.length && this.plugin.isExpanded(target)) return "first";
     return canSibling ? "after" : canInside ? "inside" : null;
   }
+  paintDropTarget(row, id, pos) {
+    var _a, _b, _c;
+    if (((_a = this.dropTarget) == null ? void 0 : _a.id) === id && ((_b = this.dropTarget) == null ? void 0 : _b.pos) === pos && this.dropMarkedRow === row) return;
+    this.clearDropMarks();
+    this.dropTarget = { id, pos };
+    this.dropMarkedRow = row;
+    if (row) row.addClass(pos === "inside" ? "drop-inside" : pos === "before" ? "drop-before" : "drop-after");
+    else (_c = this.listEl) == null ? void 0 : _c.addClass("drop-root");
+  }
   clearDropMarks() {
-    if (!this.listEl) return;
-    this.listEl.removeClass("drop-root");
-    this.listEl.querySelectorAll(".drop-before, .drop-after, .drop-inside").forEach((r) => r.removeClass("drop-before", "drop-after", "drop-inside"));
+    var _a, _b;
+    (_a = this.listEl) == null ? void 0 : _a.removeClass("drop-root");
+    (_b = this.dropMarkedRow) == null ? void 0 : _b.removeClass("drop-before", "drop-after", "drop-inside");
+    this.dropMarkedRow = null;
+    this.dropTarget = null;
   }
   endDrag() {
     this.dragId = null;
@@ -2151,7 +2246,226 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     this.clearDropMarks();
     if (this.listEl) this.listEl.querySelectorAll(".is-dragging").forEach((r) => r.removeClass("is-dragging"));
   }
+  /* ---------- точечные обновления дерева ---------- */
+  paintDisclosure(toggle, hasKids, open) {
+    if (!toggle) return;
+    if (hasKids) {
+      if (!toggle.classList.contains("ot-has-toggle")) (0, import_obsidian6.setIcon)(toggle, "chevron-right");
+      toggle.addClass("ot-has-toggle");
+      toggle.toggleClass("is-open", !!open);
+      toggle.setAttr("aria-label", t(open ? "otCollapseBranch" : "otExpandBranch"));
+      toggle.setAttr("aria-expanded", String(!!open));
+    } else {
+      toggle.empty();
+      toggle.removeClass("ot-has-toggle", "is-open");
+      toggle.removeAttribute("aria-label");
+      toggle.removeAttribute("aria-expanded");
+    }
+  }
+  displayIsCurrent() {
+    return !!this.tree && this.renderedRevision === (this.plugin.modelRevision || 0) && this.renderedKey === this.modelKey();
+  }
+  branchParts(node) {
+    const row = this.rowEl(node.id);
+    const item = row == null ? void 0 : row.parentElement;
+    if (!row || !item || !item.classList.contains("ot-item")) return null;
+    const headings = !this.groupMode && this.plugin.showHeadingsFor(node, this.activeId);
+    const hasKids = node.children.length > 0 || headings;
+    const open = hasKids && this.plugin.isExpanded(node);
+    const toggle = row.querySelector(":scope > .ot-toggle");
+    const icon = row.querySelector(":scope > .ot-icon");
+    this.paintDisclosure(toggle, hasKids, open);
+    if (icon) {
+      const hiding = !!(hasKids && !open && (icon.classList.contains("ot-bullet") || icon.classList.contains("ot-custom-icon")));
+      icon.toggleClass("has-hidden", hiding);
+      if (node.isFolder && icon.classList.contains("ot-folder-bullet")) {
+        icon.toggleClass("is-empty", !hasKids);
+      } else if (node.isFolder && !icon.classList.contains("ot-custom-icon")) {
+        (0, import_obsidian6.setIcon)(icon, open ? "folder-open" : "folder");
+      }
+    }
+    return { row, item, headings, open, kids: item.querySelector(":scope > .ot-children") };
+  }
+  updateFold(id) {
+    var _a, _b;
+    if (!this.listEl) return;
+    if (!this.displayIsCurrent()) {
+      this.render();
+      return;
+    }
+    const tree = this.tree;
+    if (!tree) return;
+    const node = tree.nodes.get(id);
+    if (!node || !this.rowEl(id)) return;
+    const parts = this.branchParts(node);
+    if (!parts) return;
+    const { item, headings, open } = parts;
+    let kids = parts.kids;
+    const index = this.visible.indexOf(node);
+    if (index < 0) {
+      this.render();
+      return;
+    }
+    if (kids == null ? void 0 : kids.classList.contains("ot-fold-out")) {
+      if (!open) return;
+      (_a = kids._otMotion) == null ? void 0 : _a.cancel();
+      kids.remove();
+      kids = null;
+    }
+    if (open) {
+      if (kids) return;
+      const box = item.createDiv("ot-children");
+      item.addClass("has-children");
+      const previous = this.visible;
+      this.visible = [];
+      try {
+        if (headings && node.af instanceof import_obsidian6.TFile) this.renderHeadings(node.af, box);
+        if (node.isGroup) this.renderGroupChildren(node, box);
+        else for (const c of node.children) this.renderNode(c, box);
+      } catch (err) {
+        this.visible = previous;
+        console.error("[outline-tree] branch render", err);
+        this.render();
+        return;
+      }
+      const inserted = this.visible;
+      this.visible = previous.slice(0, index + 1).concat(inserted, previous.slice(index + 1));
+      item.toggleClass("has-child-items", !!box.querySelector(":scope > .ot-item"));
+      if (inserted.length <= 22) otFoldMotion(box, true);
+    } else if (kids) {
+      const box = kids;
+      let end = index + 1;
+      while (end < this.visible.length) {
+        let parent = this.visible[end].parent;
+        while (parent && parent !== node) parent = parent.parent;
+        if (parent !== node) break;
+        end++;
+      }
+      const selectedHidden = this.visible.slice(index + 1, end).some((n) => n.id === this.selectedId);
+      this.visible.splice(index + 1, end - index - 1);
+      item.removeClass("has-children", "has-child-items");
+      if (selectedHidden) this.select(id);
+      if (end - index - 1 <= 22) {
+        box.addClass("ot-fold-out");
+        box.setAttr("aria-hidden", "true");
+        box.inert = true;
+        otFoldMotion(box, false, () => {
+          if (box.classList.contains("ot-fold-out")) box.remove();
+        });
+      } else {
+        (_b = box._otMotion) == null ? void 0 : _b.cancel();
+        box.remove();
+      }
+    }
+    this.markActivePath();
+  }
+  updateHeadingFor(id) {
+    var _a, _b;
+    if (!this.listEl || this.groupMode || !id) return;
+    if (!this.displayIsCurrent()) {
+      this.render();
+      return;
+    }
+    const tree = this.tree;
+    if (!tree) return;
+    const node = tree.nodes.get(id);
+    if (!node) return;
+    if (this.base === node) {
+      this.render();
+      return;
+    }
+    const parts = this.branchParts(node);
+    if (!parts) return;
+    const { item, headings, open } = parts;
+    let kids = parts.kids;
+    if (kids == null ? void 0 : kids.classList.contains("ot-fold-out")) return;
+    if (!open) {
+      if (kids && node.children.length === 0) {
+        (_a = kids._otMotion) == null ? void 0 : _a.cancel();
+        kids.remove();
+        item.removeClass("has-children", "has-child-items");
+      }
+      return;
+    }
+    if (!kids) {
+      kids = item.createDiv("ot-children");
+      item.addClass("has-children");
+    }
+    const box = kids;
+    (_b = box.querySelector(":scope > .ot-headings")) == null ? void 0 : _b.remove();
+    if (headings && node.af instanceof import_obsidian6.TFile) {
+      this.renderHeadings(node.af, box);
+      const headingsEl = box.querySelector(":scope > .ot-headings");
+      if (headingsEl && box.firstChild !== headingsEl) box.insertBefore(headingsEl, box.firstChild);
+    }
+    if (!box.children.length) {
+      box.remove();
+      item.removeClass("has-children", "has-child-items");
+    }
+  }
+  activeFileChanged(_file) {
+    if (!this.listEl) return;
+    if (!this.displayIsCurrent()) {
+      this.render();
+      return;
+    }
+    const tree = this.tree;
+    if (!tree) return;
+    const previous = this.activeId;
+    this.highlightActive();
+    if (!this.groupMode && this.plugin.settings.headings === "active" && previous !== this.activeId) {
+      if (this.base && this.base !== tree.root && (this.base.id === previous || this.base.id === this.activeId)) {
+        this.render();
+        return;
+      }
+      if (previous) this.updateHeadingFor(previous);
+      if (this.activeId) this.updateHeadingFor(this.activeId);
+    }
+  }
 };
+function otMotionAllowed(el) {
+  var _a, _b, _c;
+  if (!el || typeof el.animate !== "function") return false;
+  const win = (_a = el.ownerDocument) == null ? void 0 : _a.defaultView;
+  return !((_c = (_b = win == null ? void 0 : win.matchMedia) == null ? void 0 : _b.call(win, "(prefers-reduced-motion: reduce)")) == null ? void 0 : _c.matches);
+}
+function otFoldMotion(box, opening, onEnd) {
+  const el = box;
+  const height = box.getBoundingClientRect().height;
+  if (el._otMotion) {
+    el._otMotion.cancel();
+    el._otMotion = null;
+  }
+  if (!otMotionAllowed(box) || height < 1 || height > 480) {
+    box.removeClass("ot-fold-animating");
+    onEnd == null ? void 0 : onEnd();
+    return;
+  }
+  box.addClass("ot-fold-animating");
+  let animation;
+  try {
+    animation = box.animate(
+      opening ? [{ height: "0px", opacity: 0.65 }, { height: height + "px", opacity: 1 }] : [{ height: height + "px", opacity: 1 }, { height: "0px", opacity: 0.55 }],
+      { duration: opening ? 150 : 115, easing: "cubic-bezier(.22,.75,.22,1)" }
+    );
+  } catch (e) {
+    box.removeClass("ot-fold-animating");
+    onEnd == null ? void 0 : onEnd();
+    return;
+  }
+  el._otMotion = animation;
+  animation.onfinish = () => {
+    if (el._otMotion !== animation) return;
+    el._otMotion = null;
+    box.removeClass("ot-fold-animating");
+    onEnd == null ? void 0 : onEnd();
+  };
+  animation.oncancel = () => {
+    if (el._otMotion !== animation) return;
+    el._otMotion = null;
+    box.removeClass("ot-fold-animating");
+  };
+}
 
 // src/plugin.ts
 var OutlineTreePlugin = class extends import_obsidian7.Plugin {
@@ -2170,6 +2484,8 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     this.syncing = false;
     this.syncAgain = false;
     this.hiddenRules = null;
+    this.modelRevision = 0;
+    this.previewInFlight = /* @__PURE__ */ new Map();
   }
   async onload() {
     const raw = await this.loadData();
@@ -2206,11 +2522,23 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     this.requestSave = (0, import_obsidian7.debounce)(() => this.persist(), 400, true);
     this.ready = false;
     this.requestSync = (0, import_obsidian7.debounce)(() => this.syncChildren(), 800, true);
-    this.refresh = (0, import_obsidian7.debounce)(() => {
+    let syncPending = false;
+    const flush = (0, import_obsidian7.debounce)(() => {
       this.getViews().forEach((v) => v.render());
       this.updateNoteCrumbs();
-      if (this.ready && this.settings.syncChildren) this.requestSync();
-    }, 120, true);
+      const needSync = syncPending;
+      syncPending = false;
+      if (needSync && this.ready && this.settings.syncChildren) this.requestSync();
+    }, 80, true);
+    this.refresh = (sync = true) => {
+      this.modelRevision++;
+      syncPending || (syncPending = sync);
+      flush();
+    };
+    const flushDebouncer = flush;
+    this.cancelRefresh = () => {
+      if (typeof flushDebouncer.cancel === "function") flushDebouncer.cancel();
+    };
     this.registerView(VIEW_TYPE, (leaf) => new OutlineTreeView(leaf, this));
     this.addRibbonIcon("list-tree", t("viewTitle"), () => this.activateView());
     this.settingTab = new OutlineTreeSettingTab(this.app, this);
@@ -2287,16 +2615,18 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     this.app.workspace.onLayoutReady(() => {
       const { vault, metadataCache, workspace } = this.app;
       this.registerEvent(vault.on("create", () => this.refresh()));
-      vault.on("raw", (path) => {
-        if (/\/plugins\/(iconic|obsidian-icon-folder)\/data\.json$/.test(path)) this.refresh();
-      });
+      this.registerEvent(vault.on("raw", (path) => {
+        if (/\/plugins\/(iconic|obsidian-icon-folder)\/data\.json$/.test(path)) this.getViews().forEach((v) => v.render());
+      }));
       this.registerEvent(vault.on("delete", (af) => {
         this.remapIds(this.idMapper(af, af.path, null));
+        this.clearFileCaches(af.path, af instanceof import_obsidian7.TFolder);
         this.refresh();
       }));
       this.registerEvent(vault.on("rename", (af, oldPath) => {
         var _a;
         this.remapIds(this.idMapper(af, oldPath, af.path));
+        this.clearFileCaches(oldPath, af instanceof import_obsidian7.TFolder);
         if (this.parentSig.has(oldPath)) {
           this.parentSig.set(af.path, (_a = this.parentSig.get(oldPath)) != null ? _a : null);
           this.parentSig.delete(oldPath);
@@ -2310,7 +2640,8 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
         const byTime = /^mtime-/.test(this.settings.sortMode || "");
         const c = this.tagsChanged(file);
         const d = this.getViews().some((v) => v.calMode);
-        if (a || b || byTime || c || d) this.refresh();
+        if (a || byTime || c || d) this.refresh(a);
+        else if (b) this.getViews().forEach((v) => v.updateHeadingFor(idOf(file)));
       }));
       const onResolved = metadataCache.on("resolved", () => {
         metadataCache.offref(onResolved);
@@ -2325,8 +2656,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
         }
       }, 1e4));
       this.registerEvent(workspace.on("file-open", (file) => {
-        if (this.settings.headings === "active") this.refresh();
-        else this.getViews().forEach((v) => v.highlightActive());
+        for (const v of this.getViews()) v.activeFileChanged(file);
         this.updateNoteCrumbs();
         if (this.settings.autoReveal && file) this.getViews().forEach((v) => v.reveal(file, true));
       }));
@@ -2354,6 +2684,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
   saveSettings() {
     this.requestSave();
     this.parentSig.clear();
+    this.modelRevision++;
     this.getViews().forEach((v) => v.render());
     this.updateNoteCrumbs();
     this.requestSyncAfterSettings();
@@ -2420,6 +2751,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
       callback: () => {
         this.settings.pureOutliner = !this.settings.pureOutliner;
         this.requestSave();
+        this.modelRevision++;
         this.getViews().forEach((v) => v.render());
       }
     });
@@ -2497,8 +2829,8 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     this.parentSig.set(file.path, now);
     return before === void 0 ? now !== "" : before !== now;
   }
-  resolveParent(file) {
-    let s = this.rawParent(file).trim();
+  resolveParent(file, raw = this.rawParent(file)) {
+    let s = raw.trim();
     if (!s) return null;
     const m = s.match(/^\[\[(.+?)\]\]$/);
     if (m) s = m[1];
@@ -2547,7 +2879,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
         const has = !!fm && Object.prototype.hasOwnProperty.call(fm, key);
         const cur = fm ? fm[key] : void 0;
         const curList = Array.isArray(cur) ? cur : typeof cur === "string" && cur ? [cur] : [];
-        const onlyLinks = curList.every((v) => typeof v === "string" && /^\s*\[\[[^\]]+\]\]\s*$/.test(v));
+        const onlyLinks = (!has || cur == null || typeof cur === "string" || Array.isArray(cur)) && curList.every((v) => typeof v === "string" && /^\s*\[\[[^\]]+\]\]\s*$/.test(v));
         if (!want.length) {
           if (!has || !onlyLinks) continue;
         } else if (curList.length === want.length && curList.every((v, i) => v === want[i])) {
@@ -2556,7 +2888,9 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
           continue;
         }
         try {
+          const expected = JSON.stringify(cur);
           await this.app.fileManager.processFrontMatter(file, (f) => {
+            if (Object.prototype.hasOwnProperty.call(f, key) !== has || JSON.stringify(f[key]) !== expected) return;
             if (want.length) f[key] = want;
             else delete f[key];
           });
@@ -2588,7 +2922,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     this.settings.sortMode = mode;
     this.requestSave();
     this.getViews().forEach((v) => v.updateSortButton());
-    this.refresh();
+    this.refresh(false);
   }
   isPinned(id) {
     return this.pinned.has(id);
@@ -2697,7 +3031,8 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
   // превью из кэша без ожидания; undefined — ещё не читали или файл изменился
   cachedPreview(file) {
     const hit = this.previews && this.previews.get(file.path);
-    return hit && file.stat && hit.mtime === file.stat.mtime ? hit.text : void 0;
+    const max = Math.max(20, Number(this.settings.previewLength) || 120);
+    return hit && file.stat && hit.mtime === file.stat.mtime && hit.max === max ? hit.text : void 0;
   }
   // дождаться превью, которые сейчас читаются (их появление меняет высоту строк)
   previewsReady() {
@@ -2705,18 +3040,34 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
   }
   async previewOf(file) {
     if (!this.previews) this.previews = /* @__PURE__ */ new Map();
-    const hit = this.previews.get(file.path);
-    if (hit && hit.mtime === file.stat.mtime) return hit.text;
-    let data = await this.app.vault.cachedRead(file);
-    const cache = this.app.metadataCache.getFileCache(file);
-    if (cache && cache.frontmatterPosition) data = data.split("\n").slice(cache.frontmatterPosition.end.line + 1).join("\n");
-    else data = data.replace(/^---\n[\s\S]*?\n---\n?/, "");
-    const text = data.replace(/```[\s\S]*?```/g, " ").replace(/%%[\s\S]*?%%/g, " ").replace(/<[^>]+>/g, " ").replace(/!\[\[[^\]]*\]\]/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/^\s*#{1,6}\s+.*$/gm, " ").replace(/^\s*>\s?\[![^\]]*\][+-]?/gm, " ").replace(/^\s*([-*+]|\d+\.)\s+(\[.\]\s+)?/gm, "").replace(/^\s*>\s?/gm, "");
-    const clean = cleanHeading(text).replace(/\s+/g, " ").replace(/\s+([.,;:!?…])/g, "$1").trim();
+    if (!this.previewInFlight) this.previewInFlight = /* @__PURE__ */ new Map();
+    const path = file.path;
+    const mtime = file.stat.mtime;
     const max = Math.max(20, Number(this.settings.previewLength) || 120);
-    const out = clean.length > max ? clean.slice(0, max).replace(/\s+\S*$/, "") + "\u2026" : clean;
-    this.previews.set(file.path, { mtime: file.stat.mtime, text: out });
-    return out;
+    const hit = this.previews.get(path);
+    if (hit && hit.mtime === mtime && hit.max === max) return hit.text;
+    const pending = this.previewInFlight.get(path);
+    if (pending && pending.mtime === mtime && pending.max === max) return pending.promise;
+    const task = (async () => {
+      let data = await this.app.vault.cachedRead(file);
+      const cache = this.app.metadataCache.getFileCache(file);
+      if (cache && cache.frontmatterPosition) data = data.split("\n").slice(cache.frontmatterPosition.end.line + 1).join("\n");
+      else data = data.replace(/^---\n[\s\S]*?\n---\n?/, "");
+      const text = data.replace(/```[\s\S]*?```/g, " ").replace(/%%[\s\S]*?%%/g, " ").replace(/<[^>]+>/g, " ").replace(/!\[\[[^\]]*\]\]/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/^\s*#{1,6}\s+.*$/gm, " ").replace(/^\s*>\s?\[![^\]]*\][+-]?/gm, " ").replace(/^\s*([-*+]|\d+\.)\s+(\[.\]\s+)?/gm, "").replace(/^\s*>\s?/gm, "");
+      const clean = cleanHeading(text).replace(/\s+/g, " ").replace(/\s+([.,;:!?…])/g, "$1").trim();
+      const out = clean.length > max ? clean.slice(0, max).replace(/\s+\S*$/, "") + "\u2026" : clean;
+      if (file.path === path && file.stat.mtime === mtime && Math.max(20, Number(this.settings.previewLength) || 120) === max) {
+        this.previews.set(path, { mtime, max, text: out });
+      }
+      return out;
+    })();
+    const entry = { mtime, max, promise: task };
+    this.previewInFlight.set(path, entry);
+    try {
+      return await task;
+    } finally {
+      if (this.previewInFlight.get(path) === entry) this.previewInFlight.delete(path);
+    }
   }
   hasSubtitle() {
     const st = this.settings;
@@ -2744,6 +3095,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
         const job = (async () => {
           try {
             const t2 = await this.previewOf(file);
+            if (pe.parentElement !== el || !el.isConnected) return;
             pe.setText(t2 || "");
             pe.toggleClass("is-empty", !t2);
             sync();
@@ -2768,8 +3120,8 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     if (!this.hasSubtitle()) return;
     for (const v of this.getViews()) {
       if (!v.listEl) continue;
-      v.listEl.querySelectorAll(".ot-sub").forEach((el) => {
-        if (el.dataset.path === file.path) this.fillSubtitle(el, file);
+      v.listEl.querySelectorAll(`.ot-sub[data-path="${CSS.escape(file.path)}"]`).forEach((el) => {
+        if (!el.closest(".ot-fold-out")) this.fillSubtitle(el, file);
       });
     }
   }
@@ -2967,7 +3319,19 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     }
   }
   onunload() {
+    var _a, _b, _c;
+    (_a = this.cancelRefresh) == null ? void 0 : _a.call(this);
+    if (typeof ((_b = this.requestSync) == null ? void 0 : _b.cancel) === "function") this.requestSync.cancel();
+    if (typeof ((_c = this.syncAfterSettings) == null ? void 0 : _c.cancel) === "function") this.syncAfterSettings.cancel();
     activeDocument.querySelectorAll(".ot-note-crumbs").forEach((el) => el.remove());
+  }
+  clearFileCaches(path, isFolder) {
+    const match = (key) => key === path || isFolder && key.startsWith(path + "/");
+    for (const map of [this.previews, this.previewInFlight, this.headingSigs, this.tagSigs]) {
+      if (!map) continue;
+      if (!isFolder) map.delete(path);
+      else for (const key of map.keys()) if (match(key)) map.delete(key);
+    }
   }
   /* ---------- модель дерева ---------- */
   // файл скрыт настройкой «Скрывать файлы»; папки всегда видны
@@ -2978,7 +3342,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
   }
   // Дерево тегов: вложенные теги (#проект/книга) — ветки, под тегом — заметки с ним.
   // Если родитель заметки (свойство parent) тоже с этим тегом, заметка стоит под ним.
-  buildTagTree() {
+  buildTagTree(mainTree = null) {
     const root = { id: "tags:/", isTag: true, isGroup: true, tag: "", name: "", children: [], parent: null, files: [] };
     const nodes = /* @__PURE__ */ new Map([[root.id, root]]);
     const tagNode = (tag) => {
@@ -3005,7 +3369,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
         tagNode(tag).files.push(f);
       }
     }
-    const main = this.buildTree(true);
+    const main = mainTree || this.buildTree(true);
     const tagList = Array.from(nodes.values());
     for (const tn of tagList) {
       if (!tn.files || !tn.files.length) continue;
@@ -3196,22 +3560,25 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     const parentOf = /* @__PURE__ */ new Map();
     for (const f of files) {
       if (f.extension !== "md") continue;
-      this.parentSig.set(f.path, this.rawParent(f));
-      const p = this.resolveParent(f);
+      const raw = this.rawParent(f);
+      this.parentSig.set(f.path, raw);
+      const p = this.resolveParent(f, raw);
       if (p && nodes.has(idOf(p))) parentOf.set(f, p);
     }
-    for (const f of Array.from(parentOf.keys())) {
-      const seen = /* @__PURE__ */ new Set([f]);
-      let cur = parentOf.get(f);
-      while (cur) {
-        if (cur === f) {
-          parentOf.delete(f);
+    const visited = /* @__PURE__ */ new Set();
+    for (const f of parentOf.keys()) {
+      if (visited.has(f)) continue;
+      const chain = /* @__PURE__ */ new Set();
+      let cur = f;
+      while (cur && !visited.has(cur)) {
+        if (chain.has(cur)) {
+          parentOf.delete(cur);
           break;
         }
-        if (seen.has(cur)) break;
-        seen.add(cur);
+        chain.add(cur);
         cur = parentOf.get(cur);
       }
+      for (const file of chain) visited.add(file);
     }
     for (const n of nodes.values()) {
       if (n === root) continue;
@@ -3263,23 +3630,25 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     return v;
   }
   setExpanded(node, value) {
+    if (this.isExpanded(node) === value) return;
     this.fold[node.id] = value;
     this.requestSave();
-    this.refresh();
+    for (const v of this.getViews()) v.updateFold(node.id);
   }
   toggle(node) {
     this.setExpanded(node, !this.isExpanded(node));
   }
   collapseAll() {
-    for (const n of this.buildTree().nodes.values()) if (n.children.length) this.fold[n.id] = false;
-    for (const n of this.buildTagTree().nodes.values()) if (n.parent && n.children.length) this.fold[n.id] = false;
+    const main = this.buildTree(true);
+    for (const n of main.nodes.values()) if (n.children.length) this.fold[n.id] = false;
+    for (const n of this.buildTagTree(main).nodes.values()) if (n.parent && n.children.length) this.fold[n.id] = false;
     for (const id of Object.keys(this.fold)) if (id.startsWith("cal:")) delete this.fold[id];
     const calendarKinds = ["ctime", "mtime"];
     for (const kind of calendarKinds) {
       for (const n of this.buildCalendarTree(kind).nodes.values()) if (n.recent) this.fold[n.id] = false;
     }
     this.requestSave();
-    this.refresh();
+    this.getViews().forEach((v) => v.render());
   }
   idMapper(af, oldPath, newPath) {
     const isFolder = af instanceof import_obsidian7.TFolder;
