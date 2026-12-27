@@ -3960,18 +3960,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
       new import_obsidian7.Notice(t("deleteFailed", { err: errorText(err) }));
     }
   }
-  // Удаление файла/папки. На iOS в iCloud-хранилище системная корзина иногда
-  // зависает внутри нативного вызова и блокирует очередь файловых операций
-  // Obsidian (после этого не открываются другие заметки). Перенос в .trash
-  // хранилища делает обычный rename и не блокирует приложение.
   async trashEntry(af) {
-    const vault = this.app.vault;
-    const cfg = vault;
-    const option = typeof cfg.getConfig === "function" ? cfg.getConfig("trashOption") : void 0;
-    if (import_obsidian7.Platform.isIosApp && option === "system") {
-      await vault.trash(af, false);
-      return;
-    }
     await this.app.fileManager.trashFile(af);
   }
   /* ---------- файловый менеджер ---------- */

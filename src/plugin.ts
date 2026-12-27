@@ -1615,18 +1615,7 @@ export default class OutlineTreePlugin extends Plugin {
     }
   }
 
-  // Удаление файла/папки. На iOS в iCloud-хранилище системная корзина иногда
-  // зависает внутри нативного вызова и блокирует очередь файловых операций
-  // Obsidian (после этого не открываются другие заметки). Перенос в .trash
-  // хранилища делает обычный rename и не блокирует приложение.
   async trashEntry(af: TAbstractFile): Promise<void> {
-    const vault = this.app.vault;
-    const cfg = vault as unknown as { getConfig?: (key: string) => unknown };
-    const option = typeof cfg.getConfig === 'function' ? cfg.getConfig('trashOption') : undefined;
-    if (Platform.isIosApp && option === 'system') {
-      await vault.trash(af, false);
-      return;
-    }
     await this.app.fileManager.trashFile(af);
   }
 
@@ -1914,7 +1903,7 @@ export default class OutlineTreePlugin extends Plugin {
         if (section) i.setSection(section);
         if (extra === 'warning') i.setWarning(true);
         if (extra === 'disabled') i.setDisabled(true);
-        ref.item = i as MenuItemInternals;
+        ref.item = i;
       });
       return ref.item;
     };
