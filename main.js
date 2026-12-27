@@ -188,6 +188,7 @@ var STRINGS = {
     delFolder: "Delete folder \u201C{name}\u201D and everything in it?",
     delNote: "Delete \u201C{name}\u201D?",
     delKeepsSubs: "Sub-notes won\u2019t be deleted; they move up to the folder level.",
+    deleteFailed: "Couldn\u2019t delete: {err}",
     zoomIn: "Zoom in",
     newNoteNext: "New note next to it",
     makeSubOf: "Make sub-note of\u2026",
@@ -388,6 +389,7 @@ var STRINGS = {
     delFolder: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u043F\u0430\u043F\u043A\u0443 \xAB{name}\xBB \u0441\u043E \u0432\u0441\u0435\u043C \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u043C\u044B\u043C?",
     delNote: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \xAB{name}\xBB?",
     delKeepsSubs: "\u041F\u043E\u0434\u0437\u0430\u043C\u0435\u0442\u043A\u0438 \u043D\u0435 \u0443\u0434\u0430\u043B\u044F\u0442\u0441\u044F \u2014 \u043E\u043D\u0438 \u043F\u043E\u0434\u043D\u0438\u043C\u0443\u0442\u0441\u044F \u043D\u0430 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043F\u0430\u043F\u043A\u0438.",
+    deleteFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0434\u0430\u043B\u0438\u0442\u044C: {err}",
     zoomIn: "\u041F\u043E\u0433\u0440\u0443\u0437\u0438\u0442\u044C\u0441\u044F",
     newNoteNext: "\u041D\u043E\u0432\u0430\u044F \u0437\u0430\u043C\u0435\u0442\u043A\u0430 \u0440\u044F\u0434\u043E\u043C",
     makeSubOf: "\u0421\u0434\u0435\u043B\u0430\u0442\u044C \u043F\u043E\u0434\u0437\u0430\u043C\u0435\u0442\u043A\u043E\u0439\u2026",
@@ -3951,6 +3953,25 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     let msg = node.isFolder ? t("delFolder", { name: af.name }) : t("delNote", { name: displayName(af) });
     if (!node.isFolder && node.children.length) msg += " " + t("delKeepsSubs");
     if (!await confirmAction(this.app, msg)) return;
+    try {
+      await this.trashEntry(af);
+    } catch (err) {
+      console.error("[outline-tree]", err);
+      new import_obsidian7.Notice(t("deleteFailed", { err: errorText(err) }));
+    }
+  }
+  // Удаление файла/папки. На iOS в iCloud-хранилище системная корзина иногда
+  // зависает внутри нативного вызова и блокирует очередь файловых операций
+  // Obsidian (после этого не открываются другие заметки). Перенос в .trash
+  // хранилища делает обычный rename и не блокирует приложение.
+  async trashEntry(af) {
+    const vault = this.app.vault;
+    const cfg = vault;
+    const option = typeof cfg.getConfig === "function" ? cfg.getConfig("trashOption") : void 0;
+    if (import_obsidian7.Platform.isIosApp && option === "system") {
+      await vault.trash(af, false);
+      return;
+    }
     await this.app.fileManager.trashFile(af);
   }
   /* ---------- файловый менеджер ---------- */
@@ -4068,7 +4089,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     try {
       const path = await this.copyTo(src, folder, newName);
       if (clip.mode === "cut") {
-        await this.app.fileManager.trashFile(src);
+        await this.trashEntry(src);
         this.fileClipboard = null;
       }
       this.requestSave();
@@ -4224,7 +4245,7 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
         try {
           const data = await this.app.vault.read(src);
           await this.app.vault.process(af, (d) => (d ? d.replace(/\s+$/, "") + "\n\n" : "") + data);
-          await this.app.fileManager.trashFile(src);
+          await this.trashEntry(src);
           new import_obsidian7.Notice(t("mergeDone", { name: src.basename }));
           this.refresh();
         } catch (err) {
@@ -4241,12 +4262,15 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     const af = node.af;
     const isFile = af instanceof import_obsidian7.TFile;
     const add = (title, icon, cb, section, extra) => {
+      const ref = { item: null };
       m.addItem((i) => {
         i.setTitle(title).setIcon(icon).onClick(cb);
         if (section) i.setSection(section);
         if (extra === "warning") i.setWarning(true);
         if (extra === "disabled") i.setDisabled(true);
+        ref.item = i;
       });
+      return ref.item;
     };
     if (import_obsidian7.Platform && import_obsidian7.Platform.isMobile && typeof menu.setUseNativeMenu === "function") {
       menu.setUseNativeMenu(false);
@@ -4260,9 +4284,10 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     }
     add(t("fileDuplicate"), "copy", () => this.duplicate(node), "action");
     add(t("rename"), "pencil", () => this.rename(node), "danger");
-    add(t("delete"), "trash-2", () => this.remove(node), "danger", "warning");
+    const ourDelete = add(t("delete"), "trash-2", () => this.remove(node), "danger", "warning");
     if (af) this.app.workspace.trigger("file-menu", menu, af, "file-explorer-context-menu", view && view.leaf);
     this.pruneFileMenu(menu, /^(открыть структуру|open outline|open structure|открыть локальный граф|open local graph|показать обратные ссылки|открыть исходящие ссылки|открыть свойства файла|показать в файловом менеджере|show backlinks|open backlinks|open outgoing links|show outgoing links|open file properties|show file properties|reveal file in navigation)$/i);
+    this.pruneMenuItems(menu, (it) => it !== ourDelete && this.isTrashMenuItem(it));
     if (import_obsidian7.Platform && import_obsidian7.Platform.isMobile) this.mobileSubmenus(menu);
   }
   // Заменяет подменю из submenuConfigs (например «Копировать путь») на обычный пункт,
@@ -4312,20 +4337,31 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
   }
   // Удаляет пункты меню по названию (regexp) и лишние разделители.
   pruneFileMenu(menu, re) {
+    this.pruneMenuItems(menu, (it) => re.test(this.menuItemTitle(it).trim()));
+  }
+  menuItemTitle(it) {
+    var _a;
+    if (typeof it.title === "string" && it.title) return it.title;
+    if (it.titleEl && it.titleEl.textContent) return it.titleEl.textContent;
+    const dom = (_a = it.dom) == null ? void 0 : _a.find(".menu-item-title");
+    return dom && dom.textContent || "";
+  }
+  // пункт удаления из встроенного меню/других плагинов: опасный раздел и корзина
+  isTrashMenuItem(it) {
+    var _a;
+    if (it.section !== "danger") return false;
+    const svg = (_a = it.iconEl) == null ? void 0 : _a.querySelector("svg");
+    const cls = svg ? svg.getAttribute("class") || "" : "";
+    return /lucide-trash/.test(cls);
+  }
+  pruneMenuItems(menu, match) {
     const items = menu.items;
     if (!Array.isArray(items)) return;
     const isItem = (it) => !!it && typeof it.setTitle === "function";
-    const titleOf = (it) => {
-      var _a;
-      if (!isItem(it)) return "";
-      if (typeof it.title === "string" && it.title) return it.title;
-      if (it.titleEl && it.titleEl.textContent) return it.titleEl.textContent;
-      const dom = (_a = it.dom) == null ? void 0 : _a.find(".menu-item-title");
-      return dom && dom.textContent || "";
-    };
     let removed = false;
     for (let i = items.length - 1; i >= 0; i--) {
-      if (isItem(items[i]) && re.test(titleOf(items[i]).trim())) {
+      const it = items[i];
+      if (isItem(it) && match(it)) {
         items.splice(i, 1);
         removed = true;
       }

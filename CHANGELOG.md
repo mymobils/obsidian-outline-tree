@@ -2,6 +2,13 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.13.1 — 2026-12-27
+
+- **One Delete item in the menu.** Removed the duplicate built-in “Delete file” entry; the note and folder menu now has a single **Delete** action.
+- **Deleting on iOS with an iCloud vault no longer freezes the app.** When “Move to system trash” is selected on iPhone or iPad, files are now moved to the vault’s `.trash` folder instead — the system trash call could hang on iCloud and block all other file operations until Obsidian was restarted (the file disappeared only after the restart, and other notes wouldn’t open). Deletion errors are now reported in a notice instead of failing silently.
+
+*По-русски:* в меню остался один пункт удаления — убрано дублирующее встроенное «Удалить файл». На iPhone и iPad с хранилищем в iCloud удаление больше не подвешивает приложение: если выбрано «Перемещать в системную корзину», файлы переносятся в папку `.trash` хранилища — системная корзина на iCloud иногда зависала и блокировала все файловые операции до перезапуска Obsidian (файл исчезал только после перезапуска, а другие заметки не открывались). Ошибки удаления теперь показываются уведомлением.
+
 ## 1.13.0 — 2026-12-26
 
 - **Much smoother tree.** Expanding and collapsing branches, zooming into a folder, switching Notes / Tags / Calendar views and opening notes no longer rebuild the whole panel or rescan the vault every time — only the affected rows are updated. Large vaults feel noticeably lighter.

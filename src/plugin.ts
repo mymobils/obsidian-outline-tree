@@ -1607,6 +1607,26 @@ export default class OutlineTreePlugin extends Plugin {
       : t('delNote', { name: displayName(af) });
     if (!node.isFolder && node.children.length) msg += ' ' + t('delKeepsSubs');
     if (!(await confirmAction(this.app, msg))) return;
+    try {
+      await this.trashEntry(af);
+    } catch (err) {
+      console.error('[outline-tree]', err);
+      new Notice(t('deleteFailed', { err: errorText(err) }));
+    }
+  }
+
+  // Удаление файла/папки. На iOS в iCloud-хранилище системная корзина иногда
+  // зависает внутри нативного вызова и блокирует очередь файловых операций
+  // Obsidian (после этого не открываются другие заметки). Перенос в .trash
+  // хранилища делает обычный rename и не блокирует приложение.
+  async trashEntry(af: TAbstractFile): Promise<void> {
+    const vault = this.app.vault;
+    const cfg = vault as unknown as { getConfig?: (key: string) => unknown };
+    const option = typeof cfg.getConfig === 'function' ? cfg.getConfig('trashOption') : undefined;
+    if (Platform.isIosApp && option === 'system') {
+      await vault.trash(af, false);
+      return;
+    }
     await this.app.fileManager.trashFile(af);
   }
 
@@ -1719,7 +1739,7 @@ export default class OutlineTreePlugin extends Plugin {
     try {
       const path = await this.copyTo(src, folder, newName);
       if (clip.mode === 'cut') {
-        await this.app.fileManager.trashFile(src);
+        await this.trashEntry(src);
         this.fileClipboard = null;
       }
       this.requestSave();
@@ -1870,7 +1890,7 @@ export default class OutlineTreePlugin extends Plugin {
         try {
           const data = await this.app.vault.read(src);
           await this.app.vault.process(af, (d) => (d ? d.replace(/\s+$/, '') + '\n\n' : '') + data);
-          await this.app.fileManager.trashFile(src);
+          await this.trashEntry(src);
           new Notice(t('mergeDone', { name: src.basename }));
           this.refresh();
         } catch (err) {
@@ -1887,13 +1907,16 @@ export default class OutlineTreePlugin extends Plugin {
     const m = menu as MenuInternals;
     const af = node.af;
     const isFile = af instanceof TFile;
-    const add = (title: string, icon: string, cb: (evt: MouseEvent | KeyboardEvent) => unknown, section?: string, extra?: string): void => {
+    const add = (title: string, icon: string, cb: (evt: MouseEvent | KeyboardEvent) => unknown, section?: string, extra?: string): MenuItemInternals | null => {
+      const ref: { item: MenuItemInternals | null } = { item: null };
       m.addItem((i) => {
         i.setTitle(title).setIcon(icon).onClick(cb);
         if (section) i.setSection(section);
         if (extra === 'warning') i.setWarning(true);
         if (extra === 'disabled') i.setDisabled(true);
+        ref.item = i as MenuItemInternals;
       });
+      return ref.item;
     };
 
     // на мобильных встроенное нативное меню не открывает подменю из секций
@@ -1916,7 +1939,7 @@ export default class OutlineTreePlugin extends Plugin {
     // дублировать, переименовать и удалить (как в проводнике Obsidian)
     add(t('fileDuplicate'), 'copy', () => this.duplicate(node), 'action');
     add(t('rename'), 'pencil', () => this.rename(node), 'danger');
-    add(t('delete'), 'trash-2', () => this.remove(node), 'danger', 'warning');
+    const ourDelete = add(t('delete'), 'trash-2', () => this.remove(node), 'danger', 'warning');
 
     // встроенное меню Obsidian и плагинов: переместить файл, закладки, объединение,
     // копировать путь, открыть в приложении, показать в Finder, значки, Dataview и т. п.
@@ -1926,6 +1949,10 @@ export default class OutlineTreePlugin extends Plugin {
     // «Открыть структуру», «Открыть локальный граф», обратные/исходящие ссылки,
     // свойства файла, «Показать в файловом менеджере»
     this.pruneFileMenu(menu, /^(открыть структуру|open outline|open structure|открыть локальный граф|open local graph|показать обратные ссылки|открыть исходящие ссылки|открыть свойства файла|показать в файловом менеджере|show backlinks|open backlinks|open outgoing links|show outgoing links|open file properties|show file properties|reveal file in navigation)$/i);
+
+    // встроенный пункт «Удалить файл» дублирует наш «Удалить» — убираем его,
+    // чтобы в меню оставалось только одно удаление
+    this.pruneMenuItems(menu, (it) => it !== ourDelete && this.isTrashMenuItem(it));
 
     // на мобильных подменю-секции открываются ненадёжно — заменяем их
     // обычным пунктом, который открывает своё меню по нажатию
@@ -1976,19 +2003,32 @@ export default class OutlineTreePlugin extends Plugin {
 
   // Удаляет пункты меню по названию (regexp) и лишние разделители.
   pruneFileMenu(menu: Menu, re: RegExp): void {
+    this.pruneMenuItems(menu, (it) => re.test(this.menuItemTitle(it).trim()));
+  }
+
+  menuItemTitle(it: MenuItemInternals): string {
+    if (typeof it.title === 'string' && it.title) return it.title;
+    if (it.titleEl && it.titleEl.textContent) return it.titleEl.textContent;
+    const dom = it.dom?.find('.menu-item-title');
+    return (dom && dom.textContent) || '';
+  }
+
+  // пункт удаления из встроенного меню/других плагинов: опасный раздел и корзина
+  isTrashMenuItem(it: MenuItemInternals): boolean {
+    if (it.section !== 'danger') return false;
+    const svg = it.iconEl?.querySelector('svg');
+    const cls = svg ? svg.getAttribute('class') || '' : '';
+    return /lucide-trash/.test(cls);
+  }
+
+  pruneMenuItems(menu: Menu, match: (it: MenuItemInternals) => boolean): void {
     const items = (menu as MenuInternals).items;
     if (!Array.isArray(items)) return;
     const isItem = (it: MenuItemInternals | undefined): it is MenuItemInternals => !!it && typeof it.setTitle === 'function';
-    const titleOf = (it: MenuItemInternals | undefined): string => {
-      if (!isItem(it)) return '';
-      if (typeof it.title === 'string' && it.title) return it.title;
-      if (it.titleEl && it.titleEl.textContent) return it.titleEl.textContent;
-      const dom = it.dom?.find('.menu-item-title');
-      return (dom && dom.textContent) || '';
-    };
     let removed = false;
     for (let i = items.length - 1; i >= 0; i--) {
-      if (isItem(items[i]) && re.test(titleOf(items[i]).trim())) {
+      const it = items[i];
+      if (isItem(it) && match(it)) {
         items.splice(i, 1);
         removed = true;
       }
