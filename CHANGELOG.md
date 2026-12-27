@@ -2,6 +2,13 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.13.2 — 2026-12-27
+
+- Outline Tree now follows Obsidian’s deletion preference on all platforms. This removes the iOS workaround from 1.13.1. If system trash hangs with an iCloud vault, select “Move to Obsidian trash” in Obsidian’s Files and links settings.
+- Removed a redundant TypeScript assertion and updated the README screenshot links.
+
+*По-русски:* удаление на всех платформах теперь учитывает настройки Obsidian. Обход зависания на iOS из версии 1.13.1 убран. Если системная корзина зависает при работе с iCloud, выберите корзину Obsidian в настройках «Файлы и ссылки». Также убрано лишнее приведение типа и обновлены ссылки на снимки в README.
+
 ## 1.13.1 — 2026-12-27
 
 - **One Delete item in the menu.** Removed the duplicate built-in “Delete file” entry; the note and folder menu now has a single **Delete** action.
