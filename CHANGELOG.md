@@ -2,7 +2,7 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
-## 1.14.0 — Unreleased
+## 1.14.0 — 2026-12-28
 
 - **Weekly calendar.** Click the ISO week number to the left of the month grid to see all notes for that Monday–Sunday week, grouped by date. Week selection includes dates in neighboring months and years and works in both created and modified modes. The list starts directly with the day groups, with no redundant week summary or note-count row; hover over a week number for its note count.
 - **Compact month grid.** Only four to six necessary rows are shown. Smaller gaps, header and note indicators leave more room for notes; phone buttons stay larger. In short mobile viewports the grid temporarily scrolls with the notes instead of staying pinned. Keyboard focus and pressed-state labels support day and week selection.
