@@ -496,7 +496,7 @@ export class OutlineTreeView extends ItemView {
     }
     el.toggleClass('is-hidden', false);
 
-    // одна строка: ⌂ › родитель › Текущая ветка   [+] [↖]
+    // одна строка: ⌂ › родитель › Текущая ветка   [+]
     const line = el.createDiv('ot-zoom-line');
     const chain = [];
     for (let p = base.parent; p; p = p.parent) chain.unshift(p);
@@ -518,8 +518,8 @@ export class OutlineTreeView extends ItemView {
     if (isNote(baseFile)) {
       title.addEventListener('click', (e) => { void this.app.workspace.getLeaf(Keymap.isModEvent(e)).openFile(baseFile); });
     }
-    const actions = line.createSpan('ot-zoom-actions');
     if (!this.groupMode && (base.isFolder || isNote(base.af))) {
+      const actions = line.createSpan('ot-zoom-actions');
       const add = actions.createSpan({
         cls: 'clickable-icon ot-zoom-add',
         attr: { 'aria-label': base.isFolder ? t('newNoteInFolder') : t('newSubNote') },
@@ -527,9 +527,6 @@ export class OutlineTreeView extends ItemView {
       setIcon(add, 'plus');
       add.addEventListener('click', () => { void this.plugin.createNote(base); });
     }
-    const up = actions.createSpan({ cls: 'clickable-icon', attr: { 'aria-label': t('upLevelKey') } });
-    setIcon(up, 'arrow-up-left');
-    up.addEventListener('click', () => this.zoomOut());
   }
 
   // закреплённая строка пути к ветке открытой заметки (когда дерево не погружено)
@@ -865,9 +862,7 @@ export class OutlineTreeView extends ItemView {
     for (const days of weeks) {
       const monday = dayKey(days[0]!);
       const selectedWeek = this.calWeek === monday;
-      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
-      const week = action(grid, 'ot-cal-week', 'week-' + monday,
-        t('calWeekLabel', { week: weekName(days), count: String(count) }), () => {
+      const week = action(grid, 'ot-cal-week', 'week-' + monday, weekName(days), () => {
           this.calWeek = monday;
           this.selectedId = null;
         }, selectedWeek);
@@ -898,9 +893,8 @@ export class OutlineTreeView extends ItemView {
     if (this.calWeek) {
       const days = weeks.find((row) => dayKey(row[0]!) === this.calWeek);
       if (!days) return;
-      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
       const list = this.listEl.createDiv('ot-cal-day-list ot-cal-week-list');
-      list.createDiv({ cls: 'ot-cal-week-summary', text: t('calWeekLabel', { week: weekName(days), count: String(count) }) });
+      let hasNotes = false;
       // Follow the existing calendar date-order setting. Within each day keep the
       // exact same order as day view (including the daily note first).
       const sort = this.plugin.settings.sortMode || 'manual';
@@ -908,10 +902,11 @@ export class OutlineTreeView extends ItemView {
       for (const d of ordered) {
         const kids = kidsOf(dayKey(d));
         if (!kids.length) continue;
+        hasNotes = true;
         list.createDiv({ cls: 'ot-cal-week-day', text: cap(groupDate.format(d)) });
         for (const c of kids) this.renderNode(c, list);
       }
-      if (!count) list.createDiv({ cls: 'ot-empty', text: t('noNotes') });
+      if (!hasNotes) list.createDiv({ cls: 'ot-empty', text: t('noNotes') });
       return;
     }
     const selectedDay = this.calDay || todayKey;

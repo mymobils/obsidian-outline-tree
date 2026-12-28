@@ -1549,14 +1549,6 @@ body.ot-hide-guides .ot-day-notes > .ot-item > .ot-row::after {
   padding-top: 5px;
 }
 
-.ot-cal-week-summary {
-  font-size: var(--font-ui-small, 12px);
-  color: var(--text-muted);
-  padding: 2px 0 4px;
-  border-bottom: 1px solid var(--background-modifier-border);
-  overflow-wrap: anywhere;
-}
-
 .ot-cal-week-day {
   font-size: var(--font-ui-smaller, 11px);
   font-weight: var(--font-semibold, 600);

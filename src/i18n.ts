@@ -29,7 +29,6 @@ export const STRINGS: Record<Language, Record<string, string>> = {
     calWeekShort: 'Wk',
     calWeek: 'Week {number} ({range})',
     calDayLabel: '{date} · Notes: {count}',
-    calWeekLabel: '{week} · Notes: {count}',
     noNotes: 'No notes',
     noTags: 'No tags in the vault',
     allTags: 'All tags',
@@ -53,7 +52,6 @@ export const STRINGS: Record<Language, Record<string, string>> = {
     wholeVault: 'Whole vault',
     newNoteInFolder: 'New note in folder',
     newSubNote: 'Add sub-note',
-    upLevelKey: 'Up one level (Alt+←)',
     upLevel: 'Up one level',
     openBranch: 'Open branch “{name}”',
 
@@ -238,7 +236,6 @@ export const STRINGS: Record<Language, Record<string, string>> = {
     calWeekShort: 'Нед',
     calWeek: 'Неделя {number} ({range})',
     calDayLabel: '{date} · Заметок: {count}',
-    calWeekLabel: '{week} · Заметок: {count}',
     noNotes: 'Нет заметок',
     noTags: 'В хранилище нет тегов',
     allTags: 'Все теги',
@@ -262,7 +259,6 @@ export const STRINGS: Record<Language, Record<string, string>> = {
     wholeVault: 'Всё хранилище',
     newNoteInFolder: 'Новая заметка в папке',
     newSubNote: 'Добавить подзаметку',
-    upLevelKey: 'На уровень выше (Alt+←)',
     upLevel: 'На уровень выше',
     openBranch: 'Открыть ветку «{name}»',
 

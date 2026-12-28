@@ -67,7 +67,6 @@ var STRINGS = {
     calWeekShort: "Wk",
     calWeek: "Week {number} ({range})",
     calDayLabel: "{date} \xB7 Notes: {count}",
-    calWeekLabel: "{week} \xB7 Notes: {count}",
     noNotes: "No notes",
     noTags: "No tags in the vault",
     allTags: "All tags",
@@ -91,7 +90,6 @@ var STRINGS = {
     wholeVault: "Whole vault",
     newNoteInFolder: "New note in folder",
     newSubNote: "Add sub-note",
-    upLevelKey: "Up one level (Alt+\u2190)",
     upLevel: "Up one level",
     openBranch: "Open branch \u201C{name}\u201D",
     setLang: "Language",
@@ -272,7 +270,6 @@ var STRINGS = {
     calWeekShort: "\u041D\u0435\u0434",
     calWeek: "\u041D\u0435\u0434\u0435\u043B\u044F {number} ({range})",
     calDayLabel: "{date} \xB7 \u0417\u0430\u043C\u0435\u0442\u043E\u043A: {count}",
-    calWeekLabel: "{week} \xB7 \u0417\u0430\u043C\u0435\u0442\u043E\u043A: {count}",
     noNotes: "\u041D\u0435\u0442 \u0437\u0430\u043C\u0435\u0442\u043E\u043A",
     noTags: "\u0412 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u043D\u0435\u0442 \u0442\u0435\u0433\u043E\u0432",
     allTags: "\u0412\u0441\u0435 \u0442\u0435\u0433\u0438",
@@ -296,7 +293,6 @@ var STRINGS = {
     wholeVault: "\u0412\u0441\u0451 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435",
     newNoteInFolder: "\u041D\u043E\u0432\u0430\u044F \u0437\u0430\u043C\u0435\u0442\u043A\u0430 \u0432 \u043F\u0430\u043F\u043A\u0435",
     newSubNote: "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043F\u043E\u0434\u0437\u0430\u043C\u0435\u0442\u043A\u0443",
-    upLevelKey: "\u041D\u0430 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0432\u044B\u0448\u0435 (Alt+\u2190)",
     upLevel: "\u041D\u0430 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0432\u044B\u0448\u0435",
     openBranch: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0432\u0435\u0442\u043A\u0443 \xAB{name}\xBB",
     setLang: "\u042F\u0437\u044B\u043A",
@@ -1655,8 +1651,8 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
         void this.app.workspace.getLeaf(import_obsidian6.Keymap.isModEvent(e)).openFile(baseFile);
       });
     }
-    const actions = line.createSpan("ot-zoom-actions");
     if (!this.groupMode && (base.isFolder || isNote(base.af))) {
+      const actions = line.createSpan("ot-zoom-actions");
       const add = actions.createSpan({
         cls: "clickable-icon ot-zoom-add",
         attr: { "aria-label": base.isFolder ? t("newNoteInFolder") : t("newSubNote") }
@@ -1666,9 +1662,6 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
         void this.plugin.createNote(base);
       });
     }
-    const up = actions.createSpan({ cls: "clickable-icon", attr: { "aria-label": t("upLevelKey") } });
-    (0, import_obsidian6.setIcon)(up, "arrow-up-left");
-    up.addEventListener("click", () => this.zoomOut());
   }
   // закреплённая строка пути к ветке открытой заметки (когда дерево не погружено)
   renderPinnedBranch(branch, root) {
@@ -1971,18 +1964,10 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     for (const days of weeks) {
       const monday = dayKey(days[0]);
       const selectedWeek = this.calWeek === monday;
-      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
-      const week = action(
-        grid,
-        "ot-cal-week",
-        "week-" + monday,
-        t("calWeekLabel", { week: weekName(days), count: String(count) }),
-        () => {
-          this.calWeek = monday;
-          this.selectedId = null;
-        },
-        selectedWeek
-      );
+      const week = action(grid, "ot-cal-week", "week-" + monday, weekName(days), () => {
+        this.calWeek = monday;
+        this.selectedId = null;
+      }, selectedWeek);
       week.setText(String(isoWeek(days[0]).number));
       week.toggleClass("is-selected", selectedWeek);
       for (const d of days) {
@@ -2015,18 +2000,18 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     if (this.calWeek) {
       const days = weeks.find((row) => dayKey(row[0]) === this.calWeek);
       if (!days) return;
-      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
       const list2 = this.listEl.createDiv("ot-cal-day-list ot-cal-week-list");
-      list2.createDiv({ cls: "ot-cal-week-summary", text: t("calWeekLabel", { week: weekName(days), count: String(count) }) });
+      let hasNotes = false;
       const sort = this.plugin.settings.sortMode || "manual";
       const ordered = /^(ctime|mtime)-asc$/.test(sort) ? days : [...days].reverse();
       for (const d of ordered) {
         const kids2 = kidsOf(dayKey(d));
         if (!kids2.length) continue;
+        hasNotes = true;
         list2.createDiv({ cls: "ot-cal-week-day", text: cap(groupDate.format(d)) });
         for (const c of kids2) this.renderNode(c, list2);
       }
-      if (!count) list2.createDiv({ cls: "ot-empty", text: t("noNotes") });
+      if (!hasNotes) list2.createDiv({ cls: "ot-empty", text: t("noNotes") });
       return;
     }
     const selectedDay = this.calDay || todayKey;
