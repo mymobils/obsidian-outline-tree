@@ -1,13 +1,14 @@
 {
   "name": "obsidian-outline-tree",
-  "version": "1.13.2",
+  "version": "1.14.0",
   "private": true,
   "description": "Obsidian plugin: folders and notes as a collapsible outline, calendar and file manager",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit && node esbuild.config.mjs production",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:calendar": "node --test tests/calendar.test.cjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

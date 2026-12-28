@@ -1354,7 +1354,8 @@ body.ot-hide-guides .ot-day-notes > .ot-item > .ot-row::after {
 /* ---------- календарь сеткой ---------- */
 .ot-cal-grid-host {
   flex: 0 0 auto;
-  padding: 4px 8px 0 14px;
+  min-width: 0;
+  padding: 2px 6px 0;
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
@@ -1363,19 +1364,24 @@ body.ot-hide-guides .ot-day-notes > .ot-item > .ot-row::after {
 }
 
 .ot-cal-grid-wrap {
-  padding: 2px 2px 4px;
+  padding: 0 2px 4px;
+  min-width: 0;
+  --ot-cal-cell-height: 28px;
 }
 
 .ot-cal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 2px 8px 4px;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 0 0 3px;
+  min-width: 0;
 }
 
 .ot-cal-title {
-  font-size: var(--font-ui-large, 18px);
-  font-weight: var(--font-medium, 500);
+  font-size: var(--font-ui-medium, 14px);
+  font-weight: var(--font-semibold, 600);
   color: var(--text-normal);
 }
 
@@ -1383,61 +1389,104 @@ body.ot-hide-guides .ot-day-notes > .ot-item > .ot-row::after {
   display: flex;
   align-items: center;
   gap: 2px;
+  margin-inline-start: auto;
 }
 
-.ot-cal-nav svg {
-  width: 16px;
-  height: 16px;
-}
-
-.ot-cal-today {
-  padding: 2px 6px;
-  border-radius: var(--radius-s);
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold);
+/* Reset Obsidian's generic button height, shadow and padding only in this grid. */
+.ot-view .ot-cal-grid-wrap button {
+  appearance: none;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
   color: var(--text-muted);
+  font: inherit;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  height: var(--ot-cal-cell-height);
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: var(--radius-s, 4px);
   cursor: var(--cursor);
 }
 
-.ot-cal-today:hover {
-  color: var(--text-normal);
+.ot-view .ot-cal-grid-wrap button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.ot-view .ot-cal-grid-wrap button:hover {
   background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ot-view .ot-cal-grid-wrap .ot-cal-nav {
+  width: var(--ot-cal-cell-height);
+  flex-shrink: 0;
+}
+
+.ot-cal-nav svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ot-view .ot-cal-grid-wrap .ot-cal-today {
+  padding-inline: 5px;
+  font-size: var(--font-ui-small, 12px);
+  font-weight: var(--font-medium, 500);
 }
 
 .ot-cal-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  row-gap: 2px;
+  grid-template-columns: minmax(24px, 0.72fr) repeat(7, minmax(0, 1fr));
+  row-gap: 1px;
+  align-items: stretch;
 }
 
 .ot-cal-wd {
-  padding-bottom: 6px;
+  padding-bottom: 2px;
   text-align: center;
-  font-size: var(--font-ui-smaller);
-  font-weight: var(--font-semibold);
-  letter-spacing: 0.05em;
+  font-size: var(--font-ui-smaller, 11px);
+  line-height: 1.3;
+  font-weight: var(--font-medium, 500);
+  color: var(--text-muted);
+  overflow: hidden;
+}
+
+.ot-cal-week-head {
   color: var(--text-faint);
+  font-size: 10px;
 }
 
-.ot-cal-cell {
-  display: flex;
+.ot-view .ot-cal-grid-wrap .ot-cal-week {
+  width: 100%;
+  font-size: var(--font-ui-smaller, 11px);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  border-inline-end: 1px solid var(--background-modifier-border);
+}
+
+.ot-view .ot-cal-grid-wrap .ot-cal-cell {
+  width: 100%;
   flex-direction: column;
-  align-items: center;
-  padding: 5px 0 4px;
-  border-radius: var(--radius-m, 6px);
-  cursor: var(--cursor);
+  gap: 1px;
 }
 
-.ot-cal-cell:hover {
+.ot-view .ot-cal-grid-wrap .ot-cal-cell.is-week-selected {
   background-color: var(--background-modifier-hover);
+  border-radius: 0;
 }
 
-.ot-cal-cell.is-selected {
-  background-color: var(--background-modifier-hover);
+.ot-view .ot-cal-grid-wrap .ot-cal-week.is-selected,
+.ot-view .ot-cal-grid-wrap .ot-cal-cell.is-selected {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
 }
 
 .ot-cal-num {
-  font-size: var(--font-ui-medium);
+  font-size: var(--font-ui-small, 12px);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   color: var(--text-normal);
@@ -1452,33 +1501,32 @@ body.ot-hide-guides .ot-day-notes > .ot-item > .ot-row::after {
   color: var(--text-accent);
 }
 
-/* точки под числом: закрашенная — ежедневная заметка, колечко — другие заметки */
+.ot-cal-cell.is-selected .ot-cal-num,
+.ot-cal-cell.is-selected .ot-cal-dot {
+  color: var(--text-on-accent);
+}
+
 .ot-cal-dots {
   display: flex;
-  gap: 3px;
-  height: 6px;
-  margin-top: 3px;
+  gap: 2px;
+  height: 4px;
 }
 
 .ot-cal-dot {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   box-sizing: border-box;
   color: var(--ot-cal-dot-color, var(--text-muted));
+  background-color: currentColor;
 }
 
-/* как и в дереве: квадрат — ежедневная заметка, круг — остальные */
+/* Квадрат — ежедневная заметка, круг — остальные. */
 .ot-cal-dot.is-daily {
   border-radius: 0;
-  background-color: currentColor;
 }
 
-.ot-cal-dot.is-other {
-  background-color: currentColor;
-}
-
-.ot-cal-cell.is-today .ot-cal-dot {
+.ot-cal-cell.is-today:not(.is-selected) .ot-cal-dot {
   color: var(--text-accent);
 }
 
@@ -1486,8 +1534,26 @@ body.ot-hide-guides .ot-day-notes > .ot-item > .ot-row::after {
   opacity: 0.5;
 }
 
+/* Keep the compact desktop grid, but don't shrink touch targets on phones. */
+.is-mobile .ot-cal-grid-wrap {
+  --ot-cal-cell-height: 36px;
+}
+
+@media (max-height: 480px) {
+  .is-mobile .ot-cal-grid-wrap {
+    --ot-cal-cell-height: 30px;
+  }
+}
+
 .ot-cal-day-list {
-  padding-top: 12px;
+  padding-top: 5px;
+}
+
+.ot-cal-week-day {
+  font-size: var(--font-ui-smaller, 11px);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-muted);
+  padding: 5px 0 2px;
 }
 
 /* поле «Скрывать файлы» в настройках */
@@ -1628,4 +1694,44 @@ textarea.ot-hidden-files {
 }
 @media (prefers-reduced-motion:reduce) {
   .ot-view .ot-row,.ot-view .ot-toggle,.ot-view .ot-toggle svg,.ot-view .nav-action-button,.ot-view .ot-cal-switch-btn { transition:none; }
+}
+/* Native phone sidebar chrome overlaps Obsidian's absolute bottom nav row.
+   Keep Outline Tree's controls in the web view's own layout and wrap them. */
+body.has-native-chrome.is-phone .workspace-drawer .ot-view .nav-header {
+  flex: 0 0 auto;
+}
+body.has-native-chrome.is-phone .workspace-drawer .ot-view .nav-buttons-container {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  overflow: visible;
+  touch-action: auto;
+}
+body.has-native-chrome.is-phone .workspace-drawer .ot-view .nav-header > .nav-buttons-container::after {
+  content: none;
+}
+/* Native drawer views already reserve bottom chrome in .view-content.
+   Avoid the extra bottom-nav padding on the scrolling list once our toolbar
+   is at the top, especially when a phone is in landscape orientation. */
+body.is-sidebar-web-view.has-native-chrome.is-phone:not(.is-android) .workspace-drawer .ot-view.view-content .nav-header ~ .ot-list,
+body.is-sidebar-web-view.has-native-chrome.is-phone.is-android .workspace-drawer.has-native-bottom-bar .ot-view.view-content .nav-header ~ .ot-list,
+body.has-native-chrome.is-phone .workspace-drawer.is-docking .ot-view.view-content .nav-header ~ .ot-list {
+  min-height: 0;
+  padding-bottom: var(--size-4-3, 12px);
+}
+/* Keep the tree usable in short landscape/keyboard viewports. The modes and
+   calendar view toggles are first; other controls remain one swipe away. */
+@media (max-height: 430px) {
+  body.has-native-chrome.is-phone .workspace-drawer .ot-view .nav-buttons-container {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    touch-action: pan-x;
+  }
+  body.has-native-chrome.is-phone .workspace-drawer .ot-view .nav-buttons-container > .ot-mode-btn { order: -3; }
+  body.has-native-chrome.is-phone .workspace-drawer .ot-view .nav-buttons-container > .ot-cal-switch { order: -2; }
+  body.has-native-chrome.is-phone .workspace-drawer .ot-view .nav-buttons-container > .ot-header-sep { order: -1; }
 }
