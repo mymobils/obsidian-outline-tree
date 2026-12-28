@@ -862,7 +862,9 @@ export class OutlineTreeView extends ItemView {
     for (const days of weeks) {
       const monday = dayKey(days[0]!);
       const selectedWeek = this.calWeek === monday;
-      const week = action(grid, 'ot-cal-week', 'week-' + monday, weekName(days), () => {
+      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
+      const week = action(grid, 'ot-cal-week', 'week-' + monday,
+        t('calWeekLabel', { week: weekName(days), count: String(count) }), () => {
           this.calWeek = monday;
           this.selectedId = null;
         }, selectedWeek);

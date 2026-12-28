@@ -67,6 +67,7 @@ var STRINGS = {
     calWeekShort: "Wk",
     calWeek: "Week {number} ({range})",
     calDayLabel: "{date} \xB7 Notes: {count}",
+    calWeekLabel: "{week} \xB7 Notes: {count}",
     noNotes: "No notes",
     noTags: "No tags in the vault",
     allTags: "All tags",
@@ -270,6 +271,7 @@ var STRINGS = {
     calWeekShort: "\u041D\u0435\u0434",
     calWeek: "\u041D\u0435\u0434\u0435\u043B\u044F {number} ({range})",
     calDayLabel: "{date} \xB7 \u0417\u0430\u043C\u0435\u0442\u043E\u043A: {count}",
+    calWeekLabel: "{week} \xB7 \u0417\u0430\u043C\u0435\u0442\u043E\u043A: {count}",
     noNotes: "\u041D\u0435\u0442 \u0437\u0430\u043C\u0435\u0442\u043E\u043A",
     noTags: "\u0412 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u043D\u0435\u0442 \u0442\u0435\u0433\u043E\u0432",
     allTags: "\u0412\u0441\u0435 \u0442\u0435\u0433\u0438",
@@ -1964,10 +1966,18 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     for (const days of weeks) {
       const monday = dayKey(days[0]);
       const selectedWeek = this.calWeek === monday;
-      const week = action(grid, "ot-cal-week", "week-" + monday, weekName(days), () => {
-        this.calWeek = monday;
-        this.selectedId = null;
-      }, selectedWeek);
+      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
+      const week = action(
+        grid,
+        "ot-cal-week",
+        "week-" + monday,
+        t("calWeekLabel", { week: weekName(days), count: String(count) }),
+        () => {
+          this.calWeek = monday;
+          this.selectedId = null;
+        },
+        selectedWeek
+      );
       week.setText(String(isoWeek(days[0]).number));
       week.toggleClass("is-selected", selectedWeek);
       for (const d of days) {
