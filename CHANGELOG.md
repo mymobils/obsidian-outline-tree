@@ -2,6 +2,15 @@
 
 What changed in each version of Outline Tree. Every section has a short Russian summary at the end.
 
+## 1.14.0 — Unreleased
+
+- **Weekly calendar.** Click the ISO week number to the left of the month grid to see all notes for that Monday–Sunday week, grouped by date. Week selection includes dates in neighboring months and years and works in both created and modified modes.
+- **Compact month grid.** Only four to six necessary rows are shown. Smaller gaps, header and note indicators leave more room for notes; phone buttons stay larger. In short mobile viewports the grid temporarily scrolls with the notes instead of staying pinned. Keyboard focus and pressed-state labels support day and week selection.
+- **Mobile native toolbar.** Keep Outline Tree controls clear of Obsidian’s native phone sidebar toolbar; wrap in portrait and scroll in short viewports. Addresses issue #2 (real-device confirmation pending).
+- **Calendar dates and moving files.** Reject impossible calendar dates; use Obsidian’s rename/move API for cut and paste so it can update links according to its settings.
+
+*По-русски:* слева от сетки появились номера ISO-недель. Нажатие показывает все заметки за неделю с понедельника по воскресенье, включая даты соседних месяцев и годов. Заметки сгруппированы по дням. Сетка компактнее: только нужные 4–6 рядов, меньше отступов и индикаторов, увеличенные клавиши на мобильных. На коротком экране сетка временно прокручивается вместе со списком. Исправлено перекрытие кнопок нативной панелью Obsidian (нужна проверка на реальных устройствах), отклоняются невозможные даты, вырезание и вставка перемещают исходный файл через API Obsidian.
+
 ## 1.13.2 — 2026-12-27
 
 - Outline Tree now follows Obsidian’s deletion preference on all platforms. This removes the iOS workaround from 1.13.1. If system trash hangs with an iCloud vault, select “Move to Obsidian trash” in Obsidian’s Files and links settings.

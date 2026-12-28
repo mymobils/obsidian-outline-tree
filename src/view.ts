@@ -10,7 +10,7 @@ import { LANG, t } from './i18n';
 import {
   cleanHeading, displayName, idOf, isNote, nodeName, setCssVar,
 } from './utils';
-import { dayKey, formatTime, setCalendarPenIcon, pad2 } from './calendar';
+import { dayKey, formatTime, setCalendarPenIcon, pad2, isoWeek, monthGridWeeks, dayInWeek } from './calendar';
 import type OutlineTreePlugin from './plugin';
 
 export class OutlineTreeView extends ItemView {
@@ -27,6 +27,7 @@ export class OutlineTreeView extends ItemView {
   calKind: CalendarKind = 'ctime'; // календарь по дате создания (ctime) или изменения (mtime)
   calView: CalendarView = 'list';  // календарь списком (list) или плиткой — сеткой месяца (grid)
   calDay: string | null = null;     // выбранный в сетке день 'YYYY-MM-DD'
+  calWeek: string | null = null;    // ISO-неделя: ключ понедельника 'YYYY-MM-DD'
   calMonth: string | null = null;   // показанный в сетке месяц 'YYYY-MM'
   zooms: Partial<Record<ViewMode, string | null>> = {};      // погружение запоминается отдельно для каждого режима
   modeButtons: Record<string, HTMLElement> = {};
@@ -309,6 +310,18 @@ export class OutlineTreeView extends ItemView {
     const b = parent.createDiv({ cls: 'clickable-icon nav-action-button', attr: { 'aria-label': label, role: 'button', tabindex: '0' } });
     setIcon(b, icon);
     b.addEventListener('click', cb);
+    // In a short native phone viewport, keep keyboard focus fully visible
+    // in the horizontally scrolling toolbar without scrolling the tree.
+    b.addEventListener('focus', () => {
+      const doc = b.ownerDocument;
+      if (!doc.body.matches('.has-native-chrome.is-phone') || !doc.defaultView?.matchMedia('(max-height: 430px)').matches) return;
+      const row = b.closest<HTMLElement>('.nav-buttons-container');
+      if (!row?.closest('.workspace-drawer') || row.scrollWidth <= row.clientWidth) return;
+      const bounds = row.getBoundingClientRect();
+      const rect = b.getBoundingClientRect();
+      if (rect.left < bounds.left) row.scrollLeft += rect.left - bounds.left;
+      else if (rect.right > bounds.right) row.scrollLeft += rect.right - bounds.right;
+    });
     b.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
@@ -349,6 +362,26 @@ export class OutlineTreeView extends ItemView {
     menu.showAtMouseEvent(e);
   }
 
+  // In a short mobile webview the pinned grid could leave no room for
+  // notes (especially under native bottom chrome). Temporarily scroll the
+  // grid with the list, without changing the saved sticky-grid preference.
+  compactCalendarViewport(): boolean {
+    return !!(Platform?.isMobile && this.contentEl.ownerDocument.defaultView?.matchMedia('(max-height: 480px)').matches);
+  }
+
+  stickyCalendarGrid(): boolean {
+    return this.calMode && this.calView === 'grid' &&
+      this.plugin.settings.calGridSticky !== false && !this.compactCalendarViewport();
+  }
+
+  onResize(): void {
+    if (!this.listEl || !this.calGridEl || !this.calMode || this.calView !== 'grid') return;
+    if (this.stickyCalendarGrid() === this.calGridEl.classList.contains('is-hidden')) {
+      this.render();
+      this.listEl.scrollTop = 0;
+    }
+  }
+
   /* ---------- отрисовка ---------- */
 
   render(): void {
@@ -368,7 +401,7 @@ export class OutlineTreeView extends ItemView {
     const active = this.app.workspace.getActiveFile();
     this.activeId = active ? idOf(active) : null;
     const gridMode = this.calMode && this.calView === 'grid';
-    const stickyGrid = gridMode && this.plugin.settings.calGridSticky !== false;
+    const stickyGrid = this.stickyCalendarGrid();
     this.listEl.toggleClass('ot-cal-grid-mode', gridMode);
     if (this.calGridEl) {
       this.calGridEl.empty();
@@ -558,6 +591,7 @@ export class OutlineTreeView extends ItemView {
     if (this.calMode && this.calView === 'grid') {
       const monthNode = node.level === 'month' ? node : branch && branch.month;
       if (!monthNode) return;
+      this.calWeek = null;
       this.calMonth = monthNode.id.replace(/^cal:/, '');
       if (branch && branch.day) this.calDay = branch.day.id.replace(/^cal:/, '');
       else if (!this.calDay || !this.calDay.startsWith(this.calMonth + '-')) this.calDay = this.calMonth + '-01';
@@ -752,74 +786,134 @@ export class OutlineTreeView extends ItemView {
     }
   }
 
-  // сетка: месяц (всегда 6 недель); под числом закрашенная точка — ежедневная заметка,
-  // колечко — другие заметки этого дня; ниже сетки — заметки выбранного дня
+  // Компактная сетка: 4–6 ISO-недель, выбор дня или всей недели.
   renderMonthGrid(tree: Tree, gridHost: HTMLElement | null): void {
-    const keyOf = dayKey;
-    const todayKey = keyOf(new Date());
+    const todayKey = dayKey(new Date());
     if (!this.calDay) this.calDay = todayKey;
     if (!this.calMonth) this.calMonth = this.calDay.slice(0, 7);
-    const calParts = this.calMonth.split('-').map(Number);
-    const y = calParts[0] ?? new Date().getFullYear();
-    const m = calParts[1] ?? 1;
+    const [y = new Date().getFullYear(), m = 1] = this.calMonth.split('-').map(Number);
     const lang = LANG === 'ru' ? 'ru' : 'en';
-    const weekStart = lang === 'ru' ? 1 : 0; // по-русски неделя с понедельника
     const cap = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
-
-    // в дне сначала ежедневная заметка (isDaily), потом остальные
-    const kidsOf = (key: string): TreeNode[] => { const n = tree.nodes.get('cal:' + key); return n ? n.children : []; };
+    const kidsOf = (key: string): TreeNode[] => tree.nodes.get('cal:' + key)?.children ?? [];
     const goMonth = (d: Date): void => { this.calMonth = d.getFullYear() + '-' + pad2(d.getMonth() + 1); };
+    const weeks = monthGridWeeks(y, m);
+    const fullDate = new Intl.DateTimeFormat(lang, { dateStyle: 'full' });
+    const shortDate = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' });
+    const groupDate = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short' });
+    const rangeOf = (days: Date[]): string => {
+      const first = days[0]!, last = days[6]!;
+      // Keep year-crossing ranges short; the month header already supplies the year.
+      if (first.getFullYear() === last.getFullYear() && typeof shortDate.formatRange === 'function')
+        return shortDate.formatRange(first, last);
+      return shortDate.format(first) + ' – ' + shortDate.format(last);
+    };
+    const weekName = (days: Date[]): string => {
+      const w = isoWeek(days[0]!);
+      return t('calWeek', { number: String(w.number), range: rangeOf(days) });
+    };
 
-    const wrap = (gridHost || this.listEl).createDiv('ot-cal-grid-wrap');
+    const host = gridHost || this.listEl;
+    const wrap = host.createDiv('ot-cal-grid-wrap');
     const head = wrap.createDiv('ot-cal-head');
     const first = new Date(y, m - 1, 1);
     head.createDiv({ cls: 'ot-cal-title', text: cap(new Intl.DateTimeFormat(lang, { month: 'short' }).format(first)) + ' ' + y });
     const navBox = head.createDiv('ot-cal-navbox');
+    // Native buttons support Enter/Space; after a keyboard-triggered render keep focus.
+    const action = (parent: HTMLElement, cls: string, token: string, label: string,
+      run: () => void, pressed?: boolean): HTMLButtonElement => {
+      const b = parent.createEl('button', { cls, attr: { type: 'button', 'aria-label': label } });
+      b.dataset.calControl = token;
+      if (pressed !== undefined) b.setAttr('aria-pressed', String(pressed));
+      b.addEventListener('click', (e) => {
+        run();
+        this.render();
+        this.listEl.scrollTop = 0;
+        if (e.detail !== 0 && this.compactCalendarViewport() &&
+            (token.startsWith('day-') || token.startsWith('week-'))) {
+          const notes = this.listEl.querySelector<HTMLElement>('.ot-cal-day-list');
+          if (notes) this.listEl.scrollTop = notes.getBoundingClientRect().top - this.listEl.getBoundingClientRect().top;
+        }
+        if (e.detail === 0) {
+          host.querySelector<HTMLElement>(`[data-cal-control="${token}"]`)?.focus({ preventScroll: true });
+        }
+      });
+      return b;
+    };
     const nav = (icon: string, label: string, delta: number): void => {
-      const b = navBox.createDiv({ cls: 'clickable-icon ot-cal-nav', attr: { 'aria-label': label } });
+      const b = action(navBox, 'ot-cal-nav', icon, label, () => {
+        goMonth(new Date(y, m - 1 + delta, 1));
+        this.selectedId = null;
+      });
       setIcon(b, icon);
-      b.addEventListener('click', () => { goMonth(new Date(y, m - 1 + delta, 1)); this.render(); });
     };
     nav('chevron-left', t('calPrev'), -1);
-    const today = navBox.createDiv({ cls: 'ot-cal-today', text: t('calTodayShort'), attr: { 'aria-label': t('calToday') } });
-    today.addEventListener('click', () => {
+    action(navBox, 'ot-cal-today', 'today', t('calToday'), () => {
+      this.calWeek = null;
       this.calDay = todayKey;
       this.calMonth = todayKey.slice(0, 7);
-      this.render();
-    });
+      this.selectedId = null;
+    }).setText(t('calTodayShort'));
     nav('chevron-right', t('calNext'), 1);
 
     const grid = wrap.createDiv('ot-cal-grid');
+    grid.createDiv({ cls: 'ot-cal-wd ot-cal-week-head', text: t('calWeekShort') });
     const wd = new Intl.DateTimeFormat(lang, { weekday: 'short' });
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(2024, 0, 7 + weekStart + i); // 7 января 2024 — воскресенье
+    for (const d of weeks[0]!) {
       grid.createDiv({ cls: 'ot-cal-wd', text: wd.format(d).replace('.', '').toUpperCase() });
     }
-    const lead = (first.getDay() - weekStart + 7) % 7;
-    for (let i = 0; i < 42; i++) {
-      const d = new Date(y, m - 1, 1 - lead + i);
-      const key = keyOf(d);
-      const kids = kidsOf(key);
-      const daily = kids.filter((k) => k.isDaily), others = kids.filter((k) => !k.isDaily);
-      const cell = grid.createDiv('ot-cal-cell');
-      cell.createDiv({ cls: 'ot-cal-num', text: String(d.getDate()) });
-      const dots = cell.createDiv('ot-cal-dots');
-      if (daily.length) dots.createSpan('ot-cal-dot is-daily');
-      if (others.length) dots.createSpan('ot-cal-dot is-other');
-      if (d.getMonth() !== m - 1) cell.addClass('is-outside');
-      if (key === todayKey) cell.addClass('is-today');
-      if (key === this.calDay) cell.addClass('is-selected');
-      if (kids.length) cell.setAttr('aria-label', String(kids.length));
-      cell.addEventListener('click', () => {
-        this.calDay = key;
-        if (d.getMonth() !== m - 1) goMonth(d);
-        this.selectedId = null;
-        this.render();
-      });
+
+    for (const days of weeks) {
+      const monday = dayKey(days[0]!);
+      const selectedWeek = this.calWeek === monday;
+      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
+      const week = action(grid, 'ot-cal-week', 'week-' + monday,
+        t('calWeekLabel', { week: weekName(days), count: String(count) }), () => {
+          this.calWeek = monday;
+          this.selectedId = null;
+        }, selectedWeek);
+      week.setText(String(isoWeek(days[0]!).number));
+      week.toggleClass('is-selected', selectedWeek);
+      for (const d of days) {
+        const key = dayKey(d);
+        const kids = kidsOf(key);
+        const selectedDay = !this.calWeek && key === this.calDay && key.slice(0, 7) === this.calMonth;
+        const cell = action(grid, 'ot-cal-cell', 'day-' + key,
+          t('calDayLabel', { date: fullDate.format(d), count: String(kids.length) }), () => {
+            this.calWeek = null;
+            this.calDay = key;
+            if (d.getMonth() !== m - 1) goMonth(d);
+            this.selectedId = null;
+          }, selectedDay);
+        cell.createSpan({ cls: 'ot-cal-num', text: String(d.getDate()) });
+        const dots = cell.createSpan('ot-cal-dots');
+        if (kids.some((k) => k.isDaily)) dots.createSpan('ot-cal-dot is-daily');
+        if (kids.some((k) => !k.isDaily)) dots.createSpan('ot-cal-dot is-other');
+        cell.toggleClass('is-outside', d.getMonth() !== m - 1);
+        cell.toggleClass('is-today', key === todayKey);
+        cell.toggleClass('is-selected', selectedDay);
+        cell.toggleClass('is-week-selected', selectedWeek);
+      }
     }
 
-    // заметки выбранного дня простым списком, без плашки и линий (день виден в сетке):
-    // сначала ежедневная, потом остальные
+    if (this.calWeek) {
+      const days = weeks.find((row) => dayKey(row[0]!) === this.calWeek);
+      if (!days) return;
+      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
+      const list = this.listEl.createDiv('ot-cal-day-list ot-cal-week-list');
+      list.createDiv({ cls: 'ot-cal-week-summary', text: t('calWeekLabel', { week: weekName(days), count: String(count) }) });
+      // Follow the existing calendar date-order setting. Within each day keep the
+      // exact same order as day view (including the daily note first).
+      const sort = this.plugin.settings.sortMode || 'manual';
+      const ordered = /^(ctime|mtime)-asc$/.test(sort) ? days : [...days].reverse();
+      for (const d of ordered) {
+        const kids = kidsOf(dayKey(d));
+        if (!kids.length) continue;
+        list.createDiv({ cls: 'ot-cal-week-day', text: cap(groupDate.format(d)) });
+        for (const c of kids) this.renderNode(c, list);
+      }
+      if (!count) list.createDiv({ cls: 'ot-empty', text: t('noNotes') });
+      return;
+    }
     const selectedDay = this.calDay || todayKey;
     if (selectedDay.slice(0, 7) !== this.calMonth) return;
     const kids = kidsOf(selectedDay);
@@ -880,8 +974,14 @@ export class OutlineTreeView extends ItemView {
       // плитка: переходим к месяцу и дню заметки
       const day = n.parent && n.parent.level === 'day' ? n.parent.id.slice(4) : null;
       if (!day) return;
-      this.calDay = day;
-      this.calMonth = day.slice(0, 7);
+      // Keep the selected week when revealing any of its visible notes.
+      if (!this.calWeek || !dayInWeek(day, this.calWeek) ||
+          !this.calMonth || !monthGridWeeks(Number(this.calMonth.slice(0, 4)), Number(this.calMonth.slice(5, 7)))
+            .some((row) => dayKey(row[0]!) === this.calWeek)) {
+        this.calWeek = null;
+        this.calDay = day;
+        this.calMonth = day.slice(0, 7);
+      }
       this.render();
       this.select(n.id, 'center');
       return;
@@ -1057,6 +1157,8 @@ export class OutlineTreeView extends ItemView {
 
     // клавиатура (когда фокус в дереве)
     this.registerDomEvent(list, 'keydown', (e) => {
+      // Calendar controls in the non-sticky grid own their keyboard events.
+      if (asElement(e.target)?.closest('.ot-cal-grid-wrap button')) return;
       const p = this.plugin;
       const node = this.selectedNode();
       if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); this.zoomOut(); return; }

@@ -64,6 +64,10 @@ var STRINGS = {
     calNext: "Next month",
     calToday: "Go to today",
     calTodayShort: "Today",
+    calWeekShort: "Wk",
+    calWeek: "Week {number} ({range})",
+    calDayLabel: "{date} \xB7 Notes: {count}",
+    calWeekLabel: "{week} \xB7 Notes: {count}",
     noNotes: "No notes",
     noTags: "No tags in the vault",
     allTags: "All tags",
@@ -129,7 +133,7 @@ var STRINGS = {
     setCalFileDates: "Notes without the property",
     setCalFileDatesDesc: "Place them by the file\u2019s date. When off, such notes are not shown in the calendar.",
     setCalGridSticky: "Keep the month grid in place",
-    setCalGridStickyDesc: "In Grid view, keep the month grid at the top while scrolling the selected day\u2019s notes.",
+    setCalGridStickyDesc: "In Grid view, keep the month grid at the top while scrolling the selected day\u2019s or week\u2019s notes.",
     setDescKey: "Description property",
     setDescKeyDesc: "Which property holds the note\u2019s description.",
     setPreviewLen: "Preview length",
@@ -265,6 +269,10 @@ var STRINGS = {
     calNext: "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u043C\u0435\u0441\u044F\u0446",
     calToday: "\u041A \u0441\u0435\u0433\u043E\u0434\u043D\u044F\u0448\u043D\u0435\u043C\u0443 \u0434\u043D\u044E",
     calTodayShort: "\u0421\u0435\u0433\u043E\u0434\u043D\u044F",
+    calWeekShort: "\u041D\u0435\u0434",
+    calWeek: "\u041D\u0435\u0434\u0435\u043B\u044F {number} ({range})",
+    calDayLabel: "{date} \xB7 \u0417\u0430\u043C\u0435\u0442\u043E\u043A: {count}",
+    calWeekLabel: "{week} \xB7 \u0417\u0430\u043C\u0435\u0442\u043E\u043A: {count}",
     noNotes: "\u041D\u0435\u0442 \u0437\u0430\u043C\u0435\u0442\u043E\u043A",
     noTags: "\u0412 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u043D\u0435\u0442 \u0442\u0435\u0433\u043E\u0432",
     allTags: "\u0412\u0441\u0435 \u0442\u0435\u0433\u0438",
@@ -330,7 +338,7 @@ var STRINGS = {
     setCalFileDates: "\u0417\u0430\u043C\u0435\u0442\u043A\u0438 \u0431\u0435\u0437 \u0441\u0432\u043E\u0439\u0441\u0442\u0432\u0430",
     setCalFileDatesDesc: "\u0421\u0442\u0430\u0432\u0438\u0442\u044C \u0438\u0445 \u043F\u043E \u0434\u0430\u0442\u0435 \u0444\u0430\u0439\u043B\u0430. \u0415\u0441\u043B\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u043E, \u0442\u0430\u043A\u0438\u0435 \u0437\u0430\u043C\u0435\u0442\u043A\u0438 \u0432 \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u0435 \u043D\u0435 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u044E\u0442\u0441\u044F.",
     setCalGridSticky: "\u0424\u0438\u043A\u0441\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C-\u0441\u0435\u0442\u043A\u0443",
-    setCalGridStickyDesc: "\u0412 \u0432\u0438\u0434\u0435 \xAB\u0421\u0435\u0442\u043A\u0430\xBB \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C \u043C\u0435\u0441\u044F\u0446\u0430 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u0441\u0432\u0435\u0440\u0445\u0443, \u043F\u043E\u043A\u0430 \u043B\u0438\u0441\u0442\u0430\u0435\u0448\u044C \u0437\u0430\u043C\u0435\u0442\u043A\u0438 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u0434\u043D\u044F.",
+    setCalGridStickyDesc: "\u0412 \u0432\u0438\u0434\u0435 \xAB\u0421\u0435\u0442\u043A\u0430\xBB \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C \u043C\u0435\u0441\u044F\u0446\u0430 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u0441\u0432\u0435\u0440\u0445\u0443, \u043F\u043E\u043A\u0430 \u043B\u0438\u0441\u0442\u0430\u0435\u0448\u044C \u0437\u0430\u043C\u0435\u0442\u043A\u0438 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u0434\u043D\u044F \u0438\u043B\u0438 \u043D\u0435\u0434\u0435\u043B\u0438.",
     setDescKey: "\u0421\u0432\u043E\u0439\u0441\u0442\u0432\u043E \u0441 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u0435\u043C",
     setDescKeyDesc: "\u0418\u0437 \u043A\u0430\u043A\u043E\u0433\u043E \u0441\u0432\u043E\u0439\u0441\u0442\u0432\u0430 \u0431\u0440\u0430\u0442\u044C \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0437\u0430\u043C\u0435\u0442\u043A\u0438.",
     setPreviewLen: "\u0414\u043B\u0438\u043D\u0430 \u043F\u0440\u0435\u0432\u044C\u044E",
@@ -555,6 +563,41 @@ var errorText = (err) => err instanceof Error ? err.message : String(err);
 var import_obsidian3 = require("obsidian");
 var pad2 = (n) => (n < 10 ? "0" : "") + n;
 var dayKey = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+function addCalendarDays(date, count) {
+  const d = new Date(date.getTime());
+  d.setDate(d.getDate() + count);
+  return d;
+}
+function dateFromDayKey(key) {
+  const [y, m, d] = key.split("-").map(Number);
+  const date = /* @__PURE__ */ new Date(0);
+  date.setFullYear(y, m - 1, d);
+  date.setHours(12, 0, 0, 0);
+  return date;
+}
+function isoWeek(date) {
+  const thursday = /* @__PURE__ */ new Date(0);
+  thursday.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+  thursday.setUTCHours(0, 0, 0, 0);
+  thursday.setUTCDate(thursday.getUTCDate() + 3 - (thursday.getUTCDay() + 6) % 7);
+  const year = thursday.getUTCFullYear();
+  const jan1 = /* @__PURE__ */ new Date(0);
+  jan1.setUTCFullYear(year, 0, 1);
+  return { year, number: Math.floor((thursday.getTime() - jan1.getTime()) / 6048e5) + 1 };
+}
+function monthGridWeeks(year, month) {
+  const first = new Date(year, month - 1, 1, 12);
+  const last = new Date(year, month, 0, 12);
+  const start = addCalendarDays(first, -((first.getDay() + 6) % 7));
+  const weeks = [];
+  for (let d = start; d <= last; d = addCalendarDays(d, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => addCalendarDays(d, i)));
+  }
+  return weeks;
+}
+function dayInWeek(day, monday) {
+  return day >= monday && day <= dayKey(addCalendarDays(dateFromDayKey(monday), 6));
+}
 function parseDateProp(v) {
   if (Array.isArray(v)) v = v[0];
   if (v instanceof Date && !isNaN(v.getTime())) v = v.toISOString();
@@ -584,7 +627,11 @@ function parseDateProp(v) {
     }
   } else return null;
   if (m < 1 || m > 12 || d !== null && (d < 1 || d > 31) || h !== null && (h > 23 || mi !== null && mi > 59)) return null;
-  return { y, m, d: d != null ? d : null, hasTime: h !== null, ts: new Date(y, m - 1, d || 1, h || 0, mi || 0).getTime() };
+  const date = /* @__PURE__ */ new Date(0);
+  date.setFullYear(y, m - 1, d != null ? d : 1);
+  date.setHours(h != null ? h : 0, mi != null ? mi : 0, 0, 0);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== (d != null ? d : 1)) return null;
+  return { y, m, d: d != null ? d : null, hasTime: h !== null, ts: date.getTime() };
 }
 function formatTime(ts) {
   const d = new Date(ts);
@@ -1152,6 +1199,8 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     // календарь списком (list) или плиткой — сеткой месяца (grid)
     this.calDay = null;
     // выбранный в сетке день 'YYYY-MM-DD'
+    this.calWeek = null;
+    // ISO-неделя: ключ понедельника 'YYYY-MM-DD'
     this.calMonth = null;
     // показанный в сетке месяц 'YYYY-MM'
     this.zooms = {};
@@ -1412,6 +1461,17 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     const b = parent.createDiv({ cls: "clickable-icon nav-action-button", attr: { "aria-label": label, role: "button", tabindex: "0" } });
     (0, import_obsidian6.setIcon)(b, icon);
     b.addEventListener("click", cb);
+    b.addEventListener("focus", () => {
+      var _a;
+      const doc = b.ownerDocument;
+      if (!doc.body.matches(".has-native-chrome.is-phone") || !((_a = doc.defaultView) == null ? void 0 : _a.matchMedia("(max-height: 430px)").matches)) return;
+      const row = b.closest(".nav-buttons-container");
+      if (!(row == null ? void 0 : row.closest(".workspace-drawer")) || row.scrollWidth <= row.clientWidth) return;
+      const bounds = row.getBoundingClientRect();
+      const rect = b.getBoundingClientRect();
+      if (rect.left < bounds.left) row.scrollLeft += rect.left - bounds.left;
+      else if (rect.right > bounds.right) row.scrollLeft += rect.right - bounds.right;
+    });
     b.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();
@@ -1448,6 +1508,23 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     });
     menu.showAtMouseEvent(e);
   }
+  // In a short mobile webview the pinned grid could leave no room for
+  // notes (especially under native bottom chrome). Temporarily scroll the
+  // grid with the list, without changing the saved sticky-grid preference.
+  compactCalendarViewport() {
+    var _a, _b;
+    return !!(((_a = import_obsidian6.Platform) == null ? void 0 : _a.isMobile) && ((_b = this.contentEl.ownerDocument.defaultView) == null ? void 0 : _b.matchMedia("(max-height: 480px)").matches));
+  }
+  stickyCalendarGrid() {
+    return this.calMode && this.calView === "grid" && this.plugin.settings.calGridSticky !== false && !this.compactCalendarViewport();
+  }
+  onResize() {
+    if (!this.listEl || !this.calGridEl || !this.calMode || this.calView !== "grid") return;
+    if (this.stickyCalendarGrid() === this.calGridEl.classList.contains("is-hidden")) {
+      this.render();
+      this.listEl.scrollTop = 0;
+    }
+  }
   /* ---------- отрисовка ---------- */
   render() {
     if (!this.listEl) return;
@@ -1465,7 +1542,7 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     const active = this.app.workspace.getActiveFile();
     this.activeId = active ? idOf(active) : null;
     const gridMode = this.calMode && this.calView === "grid";
-    const stickyGrid = gridMode && this.plugin.settings.calGridSticky !== false;
+    const stickyGrid = this.stickyCalendarGrid();
     this.listEl.toggleClass("ot-cal-grid-mode", gridMode);
     if (this.calGridEl) {
       this.calGridEl.empty();
@@ -1646,6 +1723,7 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     if (this.calMode && this.calView === "grid") {
       const monthNode = node.level === "month" ? node : branch && branch.month;
       if (!monthNode) return;
+      this.calWeek = null;
       this.calMonth = monthNode.id.replace(/^cal:/, "");
       if (branch && branch.day) this.calDay = branch.day.id.replace(/^cal:/, "");
       else if (!this.calDay || !this.calDay.startsWith(this.calMonth + "-")) this.calDay = this.calMonth + "-01";
@@ -1815,75 +1893,141 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
       if (node.weekday) pill.createSpan({ cls: "ot-weekday", text: node.weekday });
     }
   }
-  // сетка: месяц (всегда 6 недель); под числом закрашенная точка — ежедневная заметка,
-  // колечко — другие заметки этого дня; ниже сетки — заметки выбранного дня
+  // Компактная сетка: 4–6 ISO-недель, выбор дня или всей недели.
   renderMonthGrid(tree, gridHost) {
-    var _a, _b;
-    const keyOf = dayKey;
-    const todayKey = keyOf(/* @__PURE__ */ new Date());
+    const todayKey = dayKey(/* @__PURE__ */ new Date());
     if (!this.calDay) this.calDay = todayKey;
     if (!this.calMonth) this.calMonth = this.calDay.slice(0, 7);
-    const calParts = this.calMonth.split("-").map(Number);
-    const y = (_a = calParts[0]) != null ? _a : (/* @__PURE__ */ new Date()).getFullYear();
-    const m = (_b = calParts[1]) != null ? _b : 1;
+    const [y = (/* @__PURE__ */ new Date()).getFullYear(), m = 1] = this.calMonth.split("-").map(Number);
     const lang = LANG === "ru" ? "ru" : "en";
-    const weekStart = lang === "ru" ? 1 : 0;
     const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
     const kidsOf = (key) => {
-      const n = tree.nodes.get("cal:" + key);
-      return n ? n.children : [];
+      var _a, _b;
+      return (_b = (_a = tree.nodes.get("cal:" + key)) == null ? void 0 : _a.children) != null ? _b : [];
     };
     const goMonth = (d) => {
       this.calMonth = d.getFullYear() + "-" + pad2(d.getMonth() + 1);
     };
-    const wrap = (gridHost || this.listEl).createDiv("ot-cal-grid-wrap");
+    const weeks = monthGridWeeks(y, m);
+    const fullDate = new Intl.DateTimeFormat(lang, { dateStyle: "full" });
+    const shortDate = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short" });
+    const groupDate = new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "short" });
+    const rangeOf = (days) => {
+      const first2 = days[0], last = days[6];
+      if (first2.getFullYear() === last.getFullYear() && typeof shortDate.formatRange === "function")
+        return shortDate.formatRange(first2, last);
+      return shortDate.format(first2) + " \u2013 " + shortDate.format(last);
+    };
+    const weekName = (days) => {
+      const w = isoWeek(days[0]);
+      return t("calWeek", { number: String(w.number), range: rangeOf(days) });
+    };
+    const host = gridHost || this.listEl;
+    const wrap = host.createDiv("ot-cal-grid-wrap");
     const head = wrap.createDiv("ot-cal-head");
     const first = new Date(y, m - 1, 1);
     head.createDiv({ cls: "ot-cal-title", text: cap(new Intl.DateTimeFormat(lang, { month: "short" }).format(first)) + " " + y });
     const navBox = head.createDiv("ot-cal-navbox");
-    const nav = (icon, label, delta) => {
-      const b = navBox.createDiv({ cls: "clickable-icon ot-cal-nav", attr: { "aria-label": label } });
-      (0, import_obsidian6.setIcon)(b, icon);
-      b.addEventListener("click", () => {
-        goMonth(new Date(y, m - 1 + delta, 1));
+    const action = (parent, cls, token, label, run, pressed) => {
+      const b = parent.createEl("button", { cls, attr: { type: "button", "aria-label": label } });
+      b.dataset.calControl = token;
+      if (pressed !== void 0) b.setAttr("aria-pressed", String(pressed));
+      b.addEventListener("click", (e) => {
+        var _a;
+        run();
         this.render();
+        this.listEl.scrollTop = 0;
+        if (e.detail !== 0 && this.compactCalendarViewport() && (token.startsWith("day-") || token.startsWith("week-"))) {
+          const notes = this.listEl.querySelector(".ot-cal-day-list");
+          if (notes) this.listEl.scrollTop = notes.getBoundingClientRect().top - this.listEl.getBoundingClientRect().top;
+        }
+        if (e.detail === 0) {
+          (_a = host.querySelector(`[data-cal-control="${token}"]`)) == null ? void 0 : _a.focus({ preventScroll: true });
+        }
       });
+      return b;
+    };
+    const nav = (icon, label, delta) => {
+      const b = action(navBox, "ot-cal-nav", icon, label, () => {
+        goMonth(new Date(y, m - 1 + delta, 1));
+        this.selectedId = null;
+      });
+      (0, import_obsidian6.setIcon)(b, icon);
     };
     nav("chevron-left", t("calPrev"), -1);
-    const today = navBox.createDiv({ cls: "ot-cal-today", text: t("calTodayShort"), attr: { "aria-label": t("calToday") } });
-    today.addEventListener("click", () => {
+    action(navBox, "ot-cal-today", "today", t("calToday"), () => {
+      this.calWeek = null;
       this.calDay = todayKey;
       this.calMonth = todayKey.slice(0, 7);
-      this.render();
-    });
+      this.selectedId = null;
+    }).setText(t("calTodayShort"));
     nav("chevron-right", t("calNext"), 1);
     const grid = wrap.createDiv("ot-cal-grid");
+    grid.createDiv({ cls: "ot-cal-wd ot-cal-week-head", text: t("calWeekShort") });
     const wd = new Intl.DateTimeFormat(lang, { weekday: "short" });
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(2024, 0, 7 + weekStart + i);
+    for (const d of weeks[0]) {
       grid.createDiv({ cls: "ot-cal-wd", text: wd.format(d).replace(".", "").toUpperCase() });
     }
-    const lead = (first.getDay() - weekStart + 7) % 7;
-    for (let i = 0; i < 42; i++) {
-      const d = new Date(y, m - 1, 1 - lead + i);
-      const key = keyOf(d);
-      const kids2 = kidsOf(key);
-      const daily = kids2.filter((k) => k.isDaily), others = kids2.filter((k) => !k.isDaily);
-      const cell = grid.createDiv("ot-cal-cell");
-      cell.createDiv({ cls: "ot-cal-num", text: String(d.getDate()) });
-      const dots = cell.createDiv("ot-cal-dots");
-      if (daily.length) dots.createSpan("ot-cal-dot is-daily");
-      if (others.length) dots.createSpan("ot-cal-dot is-other");
-      if (d.getMonth() !== m - 1) cell.addClass("is-outside");
-      if (key === todayKey) cell.addClass("is-today");
-      if (key === this.calDay) cell.addClass("is-selected");
-      if (kids2.length) cell.setAttr("aria-label", String(kids2.length));
-      cell.addEventListener("click", () => {
-        this.calDay = key;
-        if (d.getMonth() !== m - 1) goMonth(d);
-        this.selectedId = null;
-        this.render();
-      });
+    for (const days of weeks) {
+      const monday = dayKey(days[0]);
+      const selectedWeek = this.calWeek === monday;
+      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
+      const week = action(
+        grid,
+        "ot-cal-week",
+        "week-" + monday,
+        t("calWeekLabel", { week: weekName(days), count: String(count) }),
+        () => {
+          this.calWeek = monday;
+          this.selectedId = null;
+        },
+        selectedWeek
+      );
+      week.setText(String(isoWeek(days[0]).number));
+      week.toggleClass("is-selected", selectedWeek);
+      for (const d of days) {
+        const key = dayKey(d);
+        const kids2 = kidsOf(key);
+        const selectedDay2 = !this.calWeek && key === this.calDay && key.slice(0, 7) === this.calMonth;
+        const cell = action(
+          grid,
+          "ot-cal-cell",
+          "day-" + key,
+          t("calDayLabel", { date: fullDate.format(d), count: String(kids2.length) }),
+          () => {
+            this.calWeek = null;
+            this.calDay = key;
+            if (d.getMonth() !== m - 1) goMonth(d);
+            this.selectedId = null;
+          },
+          selectedDay2
+        );
+        cell.createSpan({ cls: "ot-cal-num", text: String(d.getDate()) });
+        const dots = cell.createSpan("ot-cal-dots");
+        if (kids2.some((k) => k.isDaily)) dots.createSpan("ot-cal-dot is-daily");
+        if (kids2.some((k) => !k.isDaily)) dots.createSpan("ot-cal-dot is-other");
+        cell.toggleClass("is-outside", d.getMonth() !== m - 1);
+        cell.toggleClass("is-today", key === todayKey);
+        cell.toggleClass("is-selected", selectedDay2);
+        cell.toggleClass("is-week-selected", selectedWeek);
+      }
+    }
+    if (this.calWeek) {
+      const days = weeks.find((row) => dayKey(row[0]) === this.calWeek);
+      if (!days) return;
+      const count = days.reduce((sum, d) => sum + kidsOf(dayKey(d)).length, 0);
+      const list2 = this.listEl.createDiv("ot-cal-day-list ot-cal-week-list");
+      list2.createDiv({ cls: "ot-cal-week-summary", text: t("calWeekLabel", { week: weekName(days), count: String(count) }) });
+      const sort = this.plugin.settings.sortMode || "manual";
+      const ordered = /^(ctime|mtime)-asc$/.test(sort) ? days : [...days].reverse();
+      for (const d of ordered) {
+        const kids2 = kidsOf(dayKey(d));
+        if (!kids2.length) continue;
+        list2.createDiv({ cls: "ot-cal-week-day", text: cap(groupDate.format(d)) });
+        for (const c of kids2) this.renderNode(c, list2);
+      }
+      if (!count) list2.createDiv({ cls: "ot-empty", text: t("noNotes") });
+      return;
     }
     const selectedDay = this.calDay || todayKey;
     if (selectedDay.slice(0, 7) !== this.calMonth) return;
@@ -1945,8 +2089,11 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     if (this.calMode && this.calView === "grid") {
       const day = n.parent && n.parent.level === "day" ? n.parent.id.slice(4) : null;
       if (!day) return;
-      this.calDay = day;
-      this.calMonth = day.slice(0, 7);
+      if (!this.calWeek || !dayInWeek(day, this.calWeek) || !this.calMonth || !monthGridWeeks(Number(this.calMonth.slice(0, 4)), Number(this.calMonth.slice(5, 7))).some((row) => dayKey(row[0]) === this.calWeek)) {
+        this.calWeek = null;
+        this.calDay = day;
+        this.calMonth = day.slice(0, 7);
+      }
       this.render();
       this.select(n.id, "center");
       return;
@@ -2128,6 +2275,8 @@ var OutlineTreeView = class extends import_obsidian6.ItemView {
     });
     this.registerDomEvent(list, "dragend", () => this.endDrag());
     this.registerDomEvent(list, "keydown", (e) => {
+      var _a;
+      if ((_a = asElement(e.target)) == null ? void 0 : _a.closest(".ot-cal-grid-wrap button")) return;
       const p = this.plugin;
       const node = this.selectedNode();
       if (e.altKey && e.key === "ArrowLeft") {
@@ -4076,10 +4225,15 @@ var OutlineTreePlugin = class extends import_obsidian7.Plugin {
     const confirmCount = clip.isFolder && src instanceof import_obsidian7.TFolder ? src.children.length + 1 : 1;
     if (!await confirmAction(this.app, t("filePasteConfirm", { count: confirmCount }))) return;
     try {
-      const path = await this.copyTo(src, folder, newName);
+      let path;
       if (clip.mode === "cut") {
-        await this.trashEntry(src);
+        const name = newName || src.name;
+        path = this.targetPath(folder, name);
+        if (this.app.vault.getAbstractFileByPath(path)) throw new Error(t("fileCopyNameFailed"));
+        await this.app.fileManager.renameFile(src, path);
         this.fileClipboard = null;
+      } else {
+        path = await this.copyTo(src, folder, newName);
       }
       this.requestSave();
       this.refresh();

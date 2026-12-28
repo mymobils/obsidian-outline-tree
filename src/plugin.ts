@@ -1726,10 +1726,16 @@ export default class OutlineTreePlugin extends Plugin {
     if (!(await confirmAction(this.app, t('filePasteConfirm', { count: confirmCount })))) return;
 
     try {
-      const path = await this.copyTo(src, folder, newName);
+      let path: string;
       if (clip.mode === 'cut') {
-        await this.trashEntry(src);
+        const name = newName || src.name;
+        path = this.targetPath(folder, name);
+        if (this.app.vault.getAbstractFileByPath(path)) throw new Error(t('fileCopyNameFailed'));
+        // A cut is a move: keep the original file and let Obsidian update links.
+        await this.app.fileManager.renameFile(src, path);
         this.fileClipboard = null;
+      } else {
+        path = await this.copyTo(src, folder, newName);
       }
       this.requestSave();
       this.refresh();
